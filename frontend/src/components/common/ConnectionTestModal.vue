@@ -36,9 +36,14 @@
           :loading="loadingModels"
           :disabled="loadingModels || status === 'connecting'"
           searchable
+          creatable
+          :creatable-prefix="t('common.connectionTest.useCustomModel')"
           :placeholder="modelPlaceholder"
           :empty-text="t('common.connectionTest.noModels')"
         />
+        <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">
+          {{ t('common.connectionTest.customModelHint') }}
+        </p>
         <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">
           {{ t('common.connectionTest.nonBillableHint') }}
         </p>

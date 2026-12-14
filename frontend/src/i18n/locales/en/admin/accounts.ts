@@ -1534,6 +1534,8 @@ export default {
       startingTestForAccount: 'Starting test for account: {name}',
       testAccountTypeLabel: 'Account type: {type}',
       selectTestModel: 'Select Test Model',
+      useCustomTestModel: 'Use model',
+      customTestModelHint: 'Select a listed model or enter a text model ID supported by the upstream.',
       testModel: 'Test model',
       testPrompt: 'Prompt: "hi"',
       imagePromptLabel: 'Image prompt',

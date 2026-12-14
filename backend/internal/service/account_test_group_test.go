@@ -124,6 +124,28 @@ func TestAccountTestService_GetGroupTestModelsIncludesMixedAntigravityAccount(t 
 	require.Contains(t, models, "claude-sonnet-4-6")
 }
 
+func TestAccountTestService_GetGroupTestModelsIncludesCustomMappedModel(t *testing.T) {
+	repo := &groupTestAccountRepo{accounts: []Account{
+		{
+			ID:          31,
+			Platform:    PlatformOpenAI,
+			Status:      StatusActive,
+			Schedulable: true,
+			Credentials: map[string]any{
+				"model_mapping": map[string]any{
+					"gpt-6.3-astra": "gpt-6.3-astra-2026-12-11",
+				},
+			},
+		},
+	}}
+	service := &AccountTestService{accountRepo: repo}
+
+	models, err := service.GetGroupTestModels(context.Background(), &Group{ID: 31, Platform: PlatformOpenAI})
+
+	require.NoError(t, err)
+	require.Contains(t, models, "gpt-6.3-astra")
+}
+
 func TestAccountTestService_GetGroupTestModelsExcludesMediaAliases(t *testing.T) {
 	repo := &groupTestAccountRepo{accounts: []Account{
 		{

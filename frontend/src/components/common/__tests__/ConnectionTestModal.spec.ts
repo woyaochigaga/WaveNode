@@ -122,6 +122,31 @@ describe('ConnectionTestModal', () => {
     }))
   })
 
+  it('sends a custom text model ID to the group test endpoint', async () => {
+    const encoder = new TextEncoder()
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode('data: {"type":"test_complete","success":true}\n\n'))
+        controller.close()
+      }
+    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(stream, { status: 200 })))
+    const wrapper = mountModal()
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    // 自定义模型值经由同一请求字段发送，后端继续决定该模型能否调度。
+    ;(wrapper.vm as any).selectedModel = 'gpt-6.3-astra'
+    const startButton = wrapper.findAll('button').find((button) =>
+      button.text().includes('common.connectionTest.start')
+    )
+    await startButton!.trigger('click')
+    await flushPromises()
+
+    const [, request] = (fetch as any).mock.calls[0]
+    expect(JSON.parse(request.body)).toEqual({ model_id: 'gpt-6.3-astra' })
+  })
+
   it('reloads models and continues testing after the initial model request fails', async () => {
     getGroupTestModels
       .mockRejectedValueOnce({ status: 404, message: 'Request failed with status code 404' })
