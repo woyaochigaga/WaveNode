@@ -4,9 +4,21 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
 
 func NormalizeOpenAICompatRequestedModel(model string) string {
+	// 快照必须保留日期；仅网关内部的 effort/compact 别名归一化到基础型号。
+	if base := openai.GPT63ModelID(model); base != "" {
+		canonical := openai.CanonicalizeOpenAIModelAliasSpelling(model)
+		if suffix, ok := strings.CutPrefix(canonical, base+"-"); ok {
+			switch suffix {
+			case "none", "minimal", "low", "medium", "high", "xhigh", "max", "openai-compact":
+				return base
+			}
+		}
+		return canonical
+	}
 	trimmed := strings.TrimSpace(model)
 	if trimmed == "" {
 		return ""
@@ -27,6 +39,26 @@ func applyOpenAICompatModelNormalization(req *apicompat.AnthropicRequest) {
 	originalModel := strings.TrimSpace(req.Model)
 	if originalModel == "" {
 		return
+	}
+	if base := openai.GPT63ModelID(originalModel); base != "" {
+		canonical := openai.CanonicalizeOpenAIModelAliasSpelling(originalModel)
+		if suffix, ok := strings.CutPrefix(canonical, base+"-"); ok {
+			switch suffix {
+			case "low", "medium", "high", "xhigh", "max":
+				req.Model = base
+				if req.OutputConfig == nil {
+					req.OutputConfig = &apicompat.AnthropicOutputConfig{}
+				}
+				if req.OutputConfig.Effort == "" {
+					if suffix == "max" {
+						req.OutputConfig.Effort = "max"
+					} else {
+						req.OutputConfig.Effort = openAIReasoningEffortToClaudeOutputEffort(suffix)
+					}
+				}
+				return
+			}
+		}
 	}
 
 	normalizedModel, derivedEffort, hasReasoningSuffix := splitOpenAICompatReasoningModel(originalModel)

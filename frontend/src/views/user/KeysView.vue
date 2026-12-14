@@ -417,6 +417,17 @@
                 <Icon name="terminal" size="sm" />
                 <span class="text-xs">{{ t('keys.useKey') }}</span>
               </button>
+              <!-- 导出当前密钥的画布渠道配置，不包含其他账户数据。 -->
+              <button
+                type="button"
+                data-test="export-infinite-canvas-key"
+                :title="t('keys.exportToInfiniteCanvas')"
+                @click="exportToInfiniteCanvas(row)"
+                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+              >
+                <Icon name="download" size="sm" />
+                <span class="text-xs">{{ t('keys.exportToInfiniteCanvasShort') }}</span>
+              </button>
               <!-- Import to CC Switch Button -->
               <button
                 v-if="!publicSettings?.hide_ccs_import_button"
@@ -1226,6 +1237,7 @@
 <script setup lang="ts">
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
+	import { saveAs } from 'file-saver'
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
@@ -2111,6 +2123,25 @@ const importToCcswitch = (row: ApiKey) => {
 
   // For other platforms, execute directly
   executeCcsImport(row, platform === 'gemini' ? 'gemini' : 'claude')
+}
+
+/** 将 row 对应的 Key 导出为无限画布可识别的独立渠道文件。 */
+const exportToInfiniteCanvas = (row: ApiKey) => {
+  const baseUrl = publicSettings.value?.api_base_url || window.location.origin
+  const channel = {
+    app: 'sub2api',
+    target: 'infinite-canvas',
+    version: 1,
+    keyId: row.id,
+    name: row.name,
+    baseUrl,
+    apiKey: row.key,
+  }
+  saveAs(
+    new Blob([JSON.stringify(channel, null, 2)], { type: 'application/json;charset=utf-8' }),
+    `infinite-canvas-key-${row.id}.json`,
+  )
+  appStore.showSuccess(t('keys.exportedToInfiniteCanvas'))
 }
 
 const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {

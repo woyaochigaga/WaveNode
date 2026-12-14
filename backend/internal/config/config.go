@@ -69,6 +69,8 @@ type Config struct {
 	Server                  ServerConfig                  `mapstructure:"server"`
 	Log                     LogConfig                     `mapstructure:"log"`
 	CORS                    CORSConfig                    `mapstructure:"cors"`
+	CanvasOrigin            string                        `mapstructure:"canvas_origin"`
+	CanvasStorage           CanvasStorageConfig           `mapstructure:"canvas_storage"`
 	Security                SecurityConfig                `mapstructure:"security"`
 	Billing                 BillingConfig                 `mapstructure:"billing"`
 	Turnstile               TurnstileConfig               `mapstructure:"turnstile"`
@@ -271,6 +273,22 @@ type ImageStorageConfig struct {
 	PublicBaseURL   string `mapstructure:"public_base_url"`      // 配了则返回 public_base_url/key 直链；否则 presigned
 	PresignExpiry   int    `mapstructure:"presign_expiry_hours"` // public_base_url 为空时的 presigned 过期时长(小时)
 	MaxDownloadByte int64  `mapstructure:"max_download_bytes"`   // 下载上游 url 图片的字节上限
+}
+
+// CanvasStorageConfig 使用独立的私有桶保存画布媒体，客户端只能通过带会话的接口访问。
+type CanvasStorageConfig struct {
+	Enabled         bool   `mapstructure:"enabled"`
+	Endpoint        string `mapstructure:"endpoint"`
+	Region          string `mapstructure:"region"`
+	Bucket          string `mapstructure:"bucket"`
+	AccessKeyID     string `mapstructure:"access_key_id"`
+	SecretAccessKey string `mapstructure:"secret_access_key"`
+	Prefix          string `mapstructure:"prefix"`
+	ForcePathStyle  bool   `mapstructure:"force_path_style"`
+}
+
+func (c CanvasStorageConfig) Active() bool {
+	return c.Enabled && c.Bucket != "" && c.AccessKeyID != "" && c.SecretAccessKey != ""
 }
 
 // IsConfigured 检查对象存储必要字段是否已配置
@@ -2070,6 +2088,10 @@ func setDefaults() {
 	// CORS
 	viper.SetDefault("cors.allowed_origins", []string{})
 	viper.SetDefault("cors.allow_credentials", true)
+	viper.SetDefault("canvas_origin", "")
+	viper.SetDefault("canvas_storage.enabled", false)
+	viper.SetDefault("canvas_storage.region", "auto")
+	viper.SetDefault("canvas_storage.prefix", "canvas/")
 
 	// WebAuthn / Passkeys are opt-in because every deployment must explicitly
 	// declare its relying-party domain and trusted browser origins.
@@ -2696,6 +2718,18 @@ func setEnvReachableDefaults() {
 }
 
 func (c *Config) Validate() error {
+	if c.CanvasStorage.Enabled && !c.CanvasStorage.Active() {
+		return fmt.Errorf("canvas_storage requires bucket and credentials when enabled")
+	}
+	if c.CanvasOrigin != "" {
+		origin := strings.TrimRight(strings.TrimSpace(c.CanvasOrigin), "/")
+		parsed, err := url.Parse(origin)
+		if err != nil || parsed.Host == "" || parsed.User != nil || parsed.Path != "" || parsed.RawQuery != "" || parsed.Fragment != "" ||
+			(parsed.Scheme != "https" && !(parsed.Scheme == "http" && (parsed.Hostname() == "localhost" || parsed.Hostname() == "127.0.0.1"))) {
+			return fmt.Errorf("canvas_origin must be an HTTPS origin (HTTP is allowed only for localhost)")
+		}
+		c.CanvasOrigin = origin
+	}
 	forwardedClientIPHeaders, err := NormalizeForwardedClientIPHeaders(c.Security.ForwardedClientIPHeaders)
 	if err != nil {
 		return fmt.Errorf("security.forwarded_client_ip_headers: %w", err)

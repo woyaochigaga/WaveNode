@@ -42,3 +42,21 @@ func TestGPT6SolLunaModelIdentity(t *testing.T) {
 	require.False(t, IsGPT6SolOrLunaModelSpelling("gpt-6-solitude"))
 	require.False(t, IsGPT6SolOrLunaModelSpelling("gpt-6-luna-preview"))
 }
+
+func TestGPT63AstraIdentityAndEffort(t *testing.T) {
+	require.Contains(t, DefaultModelIDs(), "gpt-6.3-astra")
+	for _, model := range []string{"gpt-6.3-astra", "openai/gpt-6.3-astra", "gpt-6.3-astra-2026-12-11", "gpt-6.3-astra-max"} {
+		require.Equal(t, "gpt-6.3-astra", GPT63ModelID(model))
+		require.Equal(t, instructionsGPT63Astra, CodexBaseInstructionsForModel(model))
+	}
+	require.NotEmpty(t, instructionsGPT63Astra)
+	for _, model := range []string{"gpt-6.3-astra-ultra", "gpt-6.3-astra-persistent", "gpt-6.3-astra-2026-1-1", "gpt-6-astra"} {
+		require.Empty(t, GPT63ModelID(model))
+	}
+	for _, effort := range []string{"none", "minimal"} {
+		require.Error(t, ValidateGPT63ReasoningEffort("gpt-6.3-astra", effort))
+	}
+	for _, effort := range []string{"low", "medium", "high", "xhigh", "max", "disabled"} {
+		require.NoError(t, ValidateGPT63ReasoningEffort("gpt-6.3-astra", effort))
+	}
+}

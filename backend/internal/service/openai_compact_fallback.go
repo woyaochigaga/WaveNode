@@ -255,6 +255,12 @@ func (s *OpenAIGatewayService) prepareOpenAICompactFallbackRetry(
 		return currentBody, "", false
 	}
 	retryBody := ReplaceModelInBody(currentBody, fallbackModel)
+	// compact 回退到 6.3 时仍需先校验档位并移除采样参数。
+	normalized, err := normalizeGPT63ResponsesRequest(retryBody, fallbackModel)
+	if err != nil {
+		return currentBody, "", false
+	}
+	retryBody = normalized
 	if strings.EqualFold(strings.TrimSpace(gjson.GetBytes(retryBody, "model").String()), currentModel) {
 		return currentBody, "", false
 	}

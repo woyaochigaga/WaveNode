@@ -24,6 +24,18 @@ func RegisterAuthRoutes(
 ) {
 	// 创建速率限制器
 	rateLimiter := middleware.NewRateLimiter(redisClient)
+	canvasAuth := handler.NewCanvasAuthHandler(h.Auth, redisClient)
+	canvas := v1.Group("/canvas")
+	canvas.POST("/session", rateLimiter.LimitWithOptions("canvas-session", 20, time.Minute, middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}), canvasAuth.Exchange)
+	canvas.GET("/session", canvasAuth.Session)
+	canvas.DELETE("/session", canvasAuth.Logout)
+	canvas.GET("/sync/:domain", canvasAuth.GetManifest)
+	canvas.PUT("/sync/:domain", canvasAuth.PutManifest)
+	canvas.GET("/sync/files", canvasAuth.ListFiles)
+	canvas.GET("/sync/files/:storageKey", canvasAuth.DownloadFile)
+	canvas.PUT("/sync/files/:storageKey", canvasAuth.UploadFile)
+	canvas.DELETE("/sync/files/:storageKey", canvasAuth.DeleteFile)
+	canvas.GET("/keys", canvasAuth.ListKeys)
 
 	// 公开接口
 	auth := v1.Group("/auth")
@@ -258,6 +270,7 @@ func RegisterAuthRoutes(
 	authenticated.Use(panelRateLimiter.Global())
 	{
 		authenticated.GET("/auth/me", h.Auth.GetCurrentUser)
+		authenticated.POST("/auth/canvas/authorize", rateLimiter.LimitWithOptions("canvas-authorize", 20, time.Minute, middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}), canvasAuth.Authorize)
 		// 撤销所有会话（需要认证）
 		authenticated.POST("/auth/revoke-all-sessions", h.Auth.RevokeAllSessions)
 		authenticated.POST("/auth/oauth/bind-token", h.Auth.PrepareOAuthBindAccessTokenCookie)

@@ -78,6 +78,17 @@ func openAIReasoningEffortPolicyForRequest(c *gin.Context, apiKey *service.APIKe
 	return maxEffort, mappings, apiKey.Group.MaxReasoningEffortOverLimit, true
 }
 
+// WS 在选定账号后按实际 OpenAI 平台读取复合分组上限，避免别名绕过 Persistent 校验。
+func openAIWSReasoningEffortPolicyForAccount(c *gin.Context, apiKey *service.APIKey, account *service.Account) (string, []service.ReasoningEffortMapping, string, bool) {
+	if maxEffort, mappings, overLimit, ok := openAIReasoningEffortPolicyForRequest(c, apiKey); ok {
+		return maxEffort, mappings, overLimit, true
+	}
+	if apiKey == nil || apiKey.Group == nil || apiKey.Group.Platform != service.PlatformComposite || account == nil || account.Platform != service.PlatformOpenAI {
+		return "", nil, "", false
+	}
+	return apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings, apiKey.Group.MaxReasoningEffortOverLimit, true
+}
+
 func anthropicReasoningEffortPolicyForRequest(c *gin.Context, apiKey *service.APIKey) (string, []service.ReasoningEffortMapping, string, bool) {
 	if apiKey == nil || apiKey.Group == nil {
 		return "", nil, "", false

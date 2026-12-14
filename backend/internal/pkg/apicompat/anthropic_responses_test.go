@@ -41,6 +41,24 @@ func TestAnthropicToResponses_BasicText(t *testing.T) {
 	assert.Equal(t, "Hello", parts[0].Text)
 }
 
+func TestAnthropicToResponses_GPT63MaxAndSampling(t *testing.T) {
+	temperature := 0.5
+	req := &AnthropicRequest{
+		Model: "gpt-6.3-astra", MaxTokens: 1024,
+		Messages:     []AnthropicMessage{{Role: "user", Content: json.RawMessage(`"Hello"`)}},
+		OutputConfig: &AnthropicOutputConfig{Effort: "max"},
+		Temperature:  &temperature,
+	}
+	response, err := AnthropicToResponses(req)
+	require.NoError(t, err)
+	require.Equal(t, "max", response.Reasoning.Effort)
+	require.Nil(t, response.Temperature)
+	req.Model = "gpt-5.2"
+	response, err = AnthropicToResponses(req)
+	require.NoError(t, err)
+	require.Equal(t, "xhigh", response.Reasoning.Effort)
+}
+
 func TestAnthropicToResponses_SystemPrompt(t *testing.T) {
 	t.Run("string", func(t *testing.T) {
 		req := &AnthropicRequest{

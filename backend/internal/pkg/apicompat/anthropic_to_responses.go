@@ -65,9 +65,14 @@ func AnthropicToResponses(req *AnthropicRequest) (*ResponsesRequest, error) {
 	if req.OutputConfig != nil && req.OutputConfig.Effort != "" {
 		effort = req.OutputConfig.Effort
 	}
-	out.Reasoning = &ResponsesReasoning{
-		Effort:  mapAnthropicEffortToResponses(effort),
-		Summary: "auto",
+	// GPT-6.3 支持独立的 max 档位；旧模型仍按桥接协议映射成 xhigh。
+	if openai.GPT63ModelID(req.Model) != "" && effort == "max" {
+		out.Reasoning = &ResponsesReasoning{Effort: "max", Summary: "auto"}
+	} else {
+		out.Reasoning = &ResponsesReasoning{
+			Effort:  mapAnthropicEffortToResponses(effort),
+			Summary: "auto",
+		}
 	}
 
 	// Convert tool_choice
@@ -472,7 +477,7 @@ func boolPtr(v bool) *bool {
 // All gpt-5.x models are reasoning-only; the Responses API returns
 // "Unsupported parameter: temperature" if these fields are present.
 func isReasoningModel(model string) bool {
-	return strings.HasPrefix(model, "gpt-5") || openai.IsGPT6SolOrLunaModelSpelling(model)
+	return strings.HasPrefix(model, "gpt-5") || openai.IsGPT6SolOrLunaModelSpelling(model) || openai.GPT63ModelID(model) != ""
 }
 
 // normalizeToolParameters ensures the tool parameter schema is valid for

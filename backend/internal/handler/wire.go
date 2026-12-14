@@ -215,10 +215,14 @@ func ProvideHandlers(
 	officialPricesHandler *OfficialPricesHandler,
 	asyncImageHandler *AsyncImageHandler,
 	batchImageHandler *BatchImageHandler,
+	canvasSyncRepo service.CanvasSyncRepository,
+	canvasKeyService *service.APIKeyService,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
 ) *Handlers {
+	authHandler.canvasSyncRepo = canvasSyncRepo
+	authHandler.canvasKeyService = canvasKeyService
 	return &Handlers{
 		Auth:             authHandler,
 		User:             userHandler,

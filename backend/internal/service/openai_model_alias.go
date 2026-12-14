@@ -36,6 +36,9 @@ func normalizeKnownOpenAICodexModel(model string) string {
 			return mapped
 		}
 	}
+	if base := openai.GPT63ModelID(normalized); base != "" {
+		return base
+	}
 
 	if openai.IsGPT6SolOrLunaModelSpelling(normalized) {
 		if strings.HasPrefix(normalized, "gpt-6-sol") {
@@ -160,5 +163,5 @@ func firstUsageBillingModel(candidates []string) string {
 }
 
 func isOpenAIGPT6Model(model string) bool {
-	return isOpenAIGPT6AstraModel(model) || openai.IsGPT6SolOrLunaModelSpelling(model)
+	return openai.GPT63ModelID(model) != "" || isOpenAIGPT6AstraModel(model) || openai.IsGPT6SolOrLunaModelSpelling(model)
 }

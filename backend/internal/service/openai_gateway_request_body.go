@@ -1332,8 +1332,57 @@ func normalizeOpenAIOAuthResponsesCompatibilityBody(body []byte) ([]byte, bool, 
 	return normalized, changed, nil
 }
 
+// normalizeGPT63ResponsesRequest 在进入不同转发分支前统一检查推理档位和采样字段。
+func normalizeGPT63ResponsesRequest(body []byte, model string) ([]byte, error) {
+	if openai.GPT63ModelID(model) == "" {
+		return body, nil
+	}
+	for _, effort := range []string{gjson.GetBytes(body, "reasoning.effort").String(), gjson.GetBytes(body, "reasoning_effort").String()} {
+		if err := openai.ValidateGPT63ReasoningEffort(model, effort); err != nil {
+			return body, err
+		}
+	}
+	if err := openai.ValidateGPT63ReasoningEffort(model, canonicalGPT63ModelSuffixEffort(model)); err != nil {
+		return body, err
+	}
+	result, _, err := normalizeGPT6ResponsesSampling(body, model)
+	return result, err
+}
+
+func canonicalGPT63ModelSuffixEffort(model string) string {
+	canonical := openai.CanonicalizeOpenAIModelAliasSpelling(model)
+	for _, effort := range []string{"none", "minimal"} {
+		if strings.HasSuffix(canonical, "-"+effort) {
+			return effort
+		}
+	}
+	return ""
+}
+
+// validateGPT63OriginalModelSpelling 在账号映射之前拦截已停用的型号后缀。
+func validateGPT63OriginalModelSpelling(model string) error {
+	if openai.GPT63ModelID(model) == "" {
+		return nil
+	}
+	return openai.ValidateGPT63ReasoningEffort(model, canonicalGPT63ModelSuffixEffort(model))
+}
+
+// compact SSE 可能已在排队期间发出心跳，校验失败须以失败事件结束该流。
+func writeGPT63InvalidRequest(c *gin.Context, err error) {
+	if c == nil || err == nil {
+		return
+	}
+	if StopOpenAICompactSSEKeepaliveCommitted(c) ||
+		(c.Writer != nil && c.Writer.Written() && strings.HasPrefix(c.Writer.Header().Get("Content-Type"), "text/event-stream")) {
+		MarkResponseCommitted(c)
+		writeOpenAICompactSSEFailureMessage(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return
+	}
+	writeOpenAIResponsesFallbackError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+}
+
 func normalizeGPT6ResponsesSampling(body []byte, model string) ([]byte, bool, error) {
-	if !openai.IsGPT6SolOrLunaModelSpelling(model) || gjson.GetBytes(body, "reasoning.effort").String() == "none" {
+	if (!openai.IsGPT6SolOrLunaModelSpelling(model) && openai.GPT63ModelID(model) == "") || gjson.GetBytes(body, "reasoning.effort").String() == "none" {
 		return body, false, nil
 	}
 	out := body
@@ -2096,6 +2145,23 @@ func (s *OpenAIGatewayService) applyOpenAIFastPolicyToBody(ctx context.Context, 
 			return body, fmt.Errorf("normalize service_tier on pass: %w", err)
 		}
 		return updated, nil
+	}
+}
+
+// writeOpenAIReasoningEffortPolicyDeniedResponse 保留 compact SSE 已提交时的错误事件语义。
+func writeOpenAIReasoningEffortPolicyDeniedResponse(c *gin.Context, err error) {
+	if c == nil || err == nil {
+		return
+	}
+	MarkOpsClientBusinessLimited(c, OpsClientBusinessLimitedReasonLocalPolicyDenied)
+	MarkResponseCommitted(c)
+	if StopOpenAICompactSSEKeepaliveCommitted(c) ||
+		(c.Writer != nil && c.Writer.Written() && strings.HasPrefix(c.Writer.Header().Get("Content-Type"), "text/event-stream")) {
+		writeOpenAICompactSSEFailureMessage(c, http.StatusForbidden, "permission_error", err.Error())
+		return
+	}
+	if c.Writer != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": gin.H{"type": "permission_error", "message": err.Error()}})
 	}
 }
 
