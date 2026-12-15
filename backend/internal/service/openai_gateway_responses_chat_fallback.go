@@ -83,12 +83,6 @@ func (s *OpenAIGatewayService) forwardResponsesViaRawChatCompletions(
 	if err != nil {
 		return nil, fmt.Errorf("marshal chat completions fallback request: %w", err)
 	}
-	if normalized, normalizeErr := normalizeGPT63ResponsesRequest(chatBody, upstreamModel); normalizeErr != nil {
-		writeOpenAIResponsesFallbackError(c, http.StatusBadRequest, "invalid_request_error", normalizeErr.Error())
-		return nil, normalizeErr
-	} else {
-		chatBody = normalized
-	}
 	chatBody, err = s.applyOpenAIFastPolicyToBody(ctx, account, upstreamModel, chatBody)
 	if err != nil {
 		var blocked *OpenAIFastBlockedError

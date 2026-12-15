@@ -11,7 +11,6 @@ import (
 )
 
 var codexModelMap = map[string]string{
-	"gpt-6.3-astra":        "gpt-6.3-astra",
 	"gpt-6-sol":            "gpt-6-sol",
 	"gpt-6-luna":           "gpt-6-luna",
 	"gpt-6-astra":          "gpt-6-astra",
@@ -63,7 +62,6 @@ var codexVersionModelPrefixes = []struct {
 	prefix string
 	target string
 }{
-	{prefix: "gpt-6.3-astra", target: "gpt-6.3-astra"},
 	{prefix: "gpt-6-sol", target: "gpt-6-sol"},
 	{prefix: "gpt-6-luna", target: "gpt-6-luna"},
 	{prefix: "gpt-5.6-sol", target: "gpt-5.6-sol"},
@@ -1232,9 +1230,6 @@ func normalizeOpenAIResponsesImageOnlyModel(reqBody map[string]any) bool {
 
 func normalizeOpenAIModelForUpstream(account *Account, model string) string {
 	if account == nil || account.UsesOpenAICodexProtocol() {
-		if openai.GPT63ModelID(model) != "" {
-			return NormalizeOpenAICompatRequestedModel(model)
-		}
 		return normalizeCodexModel(model)
 	}
 	model = strings.TrimSpace(model)

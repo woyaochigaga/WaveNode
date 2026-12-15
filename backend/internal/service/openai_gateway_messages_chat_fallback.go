@@ -72,12 +72,6 @@ func (s *OpenAIGatewayService) forwardAnthropicViaRawChatCompletions(
 	if err != nil {
 		return nil, fmt.Errorf("marshal chat completions request: %w", err)
 	}
-	if normalized, normalizeErr := normalizeGPT63ResponsesRequest(chatBody, upstreamModel); normalizeErr != nil {
-		writeAnthropicError(c, http.StatusBadRequest, "invalid_request_error", normalizeErr.Error())
-		return nil, normalizeErr
-	} else {
-		chatBody = normalized
-	}
 	if normalizedBody, normalized := NormalizeGLMOpenAIReasoningEffort(chatBody, upstreamModel); normalized {
 		chatBody = normalizedBody
 	}

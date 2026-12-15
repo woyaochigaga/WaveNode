@@ -81,21 +81,10 @@ func (c *refreshTokenCache) DeleteUserRefreshTokens(ctx context.Context, userID 
 		return nil
 	}
 
-	// 同时删除来源会话家族，避免用户退出所有设备后仍能使用画布会话。
+	// Build keys to delete
 	keys := make([]string, 0, len(tokenHashes)+1)
-	families := make(map[string]struct{})
 	for _, hash := range tokenHashes {
 		keys = append(keys, refreshTokenKey(hash))
-		if data, err := c.GetRefreshToken(ctx, hash); err == nil {
-			if data.FamilyID != "" {
-				families[data.FamilyID] = struct{}{}
-			}
-		} else if err != service.ErrRefreshTokenNotFound {
-			return err
-		}
-	}
-	for familyID := range families {
-		keys = append(keys, tokenFamilyKey(familyID))
 	}
 	keys = append(keys, userRefreshTokensKey(userID))
 

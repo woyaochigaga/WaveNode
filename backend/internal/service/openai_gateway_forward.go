@@ -24,20 +24,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 	if shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
 		SetActualOpenAIUpstreamEndpoint(c, "/v1/chat/completions")
 	}
-	if account != nil && account.IsOpenAI() {
-		requestedModel := gjson.GetBytes(body, "model").String()
-		if err := validateGPT63OriginalModelSpelling(requestedModel); err != nil {
-			writeGPT63InvalidRequest(c, err)
-			return nil, err
-		}
-		upstreamModel := resolveOpenAIAccountUpstreamModelForRequest(account, requestedModel, isOpenAIResponsesCompactPath(c))
-		if normalized, err := normalizeGPT63ResponsesRequest(body, upstreamModel); err != nil {
-			writeGPT63InvalidRequest(c, err)
-			return nil, err
-		} else {
-			body = normalized
-		}
-	}
 	filteredBody, filterErr := filterOpenAIResponsesNoneReasoningEffortForAccount(account, body)
 	if filterErr != nil {
 		return nil, filterErr
@@ -799,16 +785,6 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		return nil, err
 	}
 	SetOpsUpstreamModel(c, upstreamModel)
-	if cappedBody, changed, policyErr := enforceOpenAIGPT63PersistentCeilingFromContext(ctx, account, upstreamModel, body); policyErr != nil {
-		if IsReasoningEffortPolicyDenied(policyErr) {
-			writeOpenAIReasoningEffortPolicyDeniedResponse(c, policyErr)
-		}
-		return nil, policyErr
-	} else if changed {
-		body = cappedBody
-		requestView = newOpenAIRequestView(body)
-		reqBody = nil
-	}
 
 	// 命中 WS 时仅走 WebSocket Mode；不再自动回退 HTTP。
 	if wsDecision.Transport == OpenAIUpstreamTransportResponsesWebsocketV2 {

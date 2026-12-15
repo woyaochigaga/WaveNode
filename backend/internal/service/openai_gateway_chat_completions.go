@@ -348,17 +348,6 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	}
 
 	// 4b. Apply OpenAI fast policy (may filter service_tier or block the request).
-	if capped, changed, err := enforceOpenAIGPT63PersistentCeilingFromContext(ctx, account, upstreamModel, responsesBody); err != nil {
-		if IsReasoningEffortPolicyDenied(err) {
-			writeChatCompletionsError(c, http.StatusForbidden, "permission_error", err.Error())
-		}
-		return nil, err
-	} else if changed {
-		responsesBody = capped
-		if responsesReq != nil && responsesReq.Reasoning != nil {
-			responsesReq.Reasoning.Effort = gjson.GetBytes(capped, "reasoning.effort").String()
-		}
-	}
 	responsesBody, _, err = normalizeGPT6ResponsesSampling(responsesBody, upstreamModel)
 	if err != nil {
 		return nil, err

@@ -28,8 +28,6 @@ type AuthHandler struct {
 	totpService           *service.TotpService
 	userAttributeService  *service.UserAttributeService
 	dingTalkAppTokenCache service.DingTalkAppTokenCache
-	canvasSyncRepo        service.CanvasSyncRepository
-	canvasKeyService      *service.APIKeyService
 
 	dingTalkClientInstance *DingTalkClient
 	dingTalkClientMu       sync.Mutex
@@ -732,7 +730,7 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 
 	// 如果提供了Refresh Token，撤销它
 	if req.RefreshToken != "" {
-		if err := h.authService.RevokeSessionByRefreshToken(c.Request.Context(), req.RefreshToken); err != nil {
+		if err := h.authService.RevokeRefreshToken(c.Request.Context(), req.RefreshToken); err != nil {
 			slog.Debug("failed to revoke refresh token", "error", err)
 			// 不影响登出流程
 		}

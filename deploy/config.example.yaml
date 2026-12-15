@@ -120,22 +120,6 @@ cors:
   # 允许携带凭证（cookies/授权头）。不能与 "*" 通配符同时使用。
   allow_credentials: true
 
-# 画布站点的精确来源。为空时关闭画布账号登录；仅本地开发允许 HTTP。
-# 环境变量：CANVAS_ORIGIN，例如 https://canvas.example.com
-canvas_origin: ""
-
-# 画布账号同步使用独立的私有 S3 兼容桶；不要给桶配置公开读取权限。
-# 未启用时仍可登录和本地使用画布，但媒体云同步不可用。
-canvas_storage:
-  enabled: false
-  endpoint: ""
-  region: "auto"
-  bucket: ""
-  access_key_id: ""
-  secret_access_key: ""
-  prefix: "canvas/"
-  force_path_style: false
-
 # =============================================================================
 # Security Configuration
 # 安全配置

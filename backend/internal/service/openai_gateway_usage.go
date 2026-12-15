@@ -1,7 +1,7 @@
 package service
 
 // 本文件由 openai_gateway_service.go 纯移动拆分而来：用量记录、计费成本计算与
-// Codex 用量快照。
+// Codex 用量快照。仅做代码搬迁，无任何行为变更。
 
 import (
 	"context"
@@ -14,7 +14,6 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"go.uber.org/zap"
 )
@@ -237,10 +236,6 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		serviceTier = strings.TrimSpace(*result.ServiceTier)
 	}
 	longContextBillingGate := openAILongContextBillingGate(billingAccount)
-	// 6.3 订阅账号不按公开 API 的长上下文价卡加价，API Key 仍遵循账号开关。
-	if openAISubscriptionLongContextExempt(billingAccount, result) {
-		longContextBillingGate = new(bool)
-	}
 	cost, err = s.calculateOpenAIRecordUsageCost(
 		ctx,
 		result,
@@ -557,18 +552,6 @@ func openAILongContextBillingGate(account *Account) *bool {
 	}
 	enabled := account.IsOpenAILongContextBillingEnabled()
 	return &enabled
-}
-
-// openAISubscriptionLongContextExempt 根据真正出站的模型识别 6.3 订阅豁免。
-func openAISubscriptionLongContextExempt(account *Account, result *OpenAIForwardResult) bool {
-	if account == nil || !account.IsOpenAIOAuthLike() || result == nil {
-		return false
-	}
-	model := result.UpstreamModel
-	if model == "" {
-		model = result.Model
-	}
-	return openai.GPT63ModelID(model) != ""
 }
 
 func (s *OpenAIGatewayService) calculateOpenAIRecordUsageCost(

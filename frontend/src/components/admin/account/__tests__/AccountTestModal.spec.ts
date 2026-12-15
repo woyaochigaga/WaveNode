@@ -221,38 +221,6 @@ describe('AccountTestModal', () => {
     })
   })
 
-  it('账号测试可发送自定义文本模型 ID', async () => {
-    getAvailableModels.mockResolvedValue([
-      { id: 'gpt-5.4', display_name: 'GPT-5.4' }
-    ])
-    global.fetch = vi.fn().mockResolvedValue(
-      createStreamResponse([
-        'data: {"type":"test_complete","success":true}\n'
-      ])
-    ) as any
-
-    const wrapper = mountModal({
-      id: 43,
-      name: 'OpenAI API Key',
-      platform: 'openai',
-      type: 'apikey',
-      status: 'active'
-    })
-    await wrapper.setProps({ show: true })
-    await flushPromises()
-
-    // 输入的模型 ID 保留原样，由上游账号决定是否支持。
-    ;(wrapper.vm as any).selectedModelId = 'gpt-6.3-astra'
-    await (wrapper.vm as any).startTest()
-    await flushPromises()
-
-    const [, request] = (global.fetch as any).mock.calls[0]
-    expect(JSON.parse(request.body)).toMatchObject({
-      model_id: 'gpt-6.3-astra',
-      mode: 'default'
-    })
-  })
-
   it('视频无法加载时展示明确的预览错误', async () => {
     global.fetch = vi.fn().mockResolvedValue(
       createStreamResponse([

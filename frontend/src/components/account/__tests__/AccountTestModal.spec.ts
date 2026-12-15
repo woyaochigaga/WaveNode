@@ -148,34 +148,6 @@ describe('AccountTestModal', () => {
     })
   })
 
-  it('posts a custom model ID for an OpenAI account test', async () => {
-    const wrapper = mount(AccountTestModal, {
-      props: {
-        show: true,
-        account: buildAccount()
-      },
-      global: {
-        stubs: {
-          BaseDialog: BaseDialogStub,
-          Select: SelectStub,
-          TextArea: TextAreaStub,
-          Icon: true
-        }
-      }
-    })
-
-    await flushPromises()
-    ;(wrapper.vm as any).selectedModelId = 'gpt-6.3-astra'
-    await (wrapper.vm as any).startTest()
-    await flushPromises()
-
-    const [, options] = (global.fetch as any).mock.calls[0]
-    expect(JSON.parse(options.body)).toMatchObject({
-      model_id: 'gpt-6.3-astra',
-      mode: 'default'
-    })
-  })
-
   it('renders Chat Completions path status from test SSE', async () => {
     const encoder = new TextEncoder()
     const chunks = [

@@ -6,9 +6,6 @@ import type { ApiKey } from '@/types'
 import { keysAPI } from '@/api'
 import KeysView from '../KeysView.vue'
 
-const { saveAs } = vi.hoisted(() => ({ saveAs: vi.fn() }))
-vi.mock('file-saver', () => ({ saveAs }))
-
 const {
   listKeys,
   updateKey,
@@ -282,7 +279,6 @@ describe('user KeysView column settings', () => {
     showError.mockReset()
     showSuccess.mockReset()
     copyToClipboard.mockReset()
-    saveAs.mockReset()
     isCurrentStep.mockReset()
     nextStep.mockReset()
 
@@ -355,27 +351,6 @@ describe('user KeysView column settings', () => {
     expect(visibleColumnKeys(wrapper)).not.toContain('last_used_at')
     expect(visibleColumnKeys(wrapper)).not.toContain('last_used_ip')
     expect(visibleColumnKeys(wrapper)).not.toContain('id')
-  })
-
-  it('exports one key as an Infinite Canvas channel file', async () => {
-    const wrapper = await mountView()
-    await wrapper.get('[data-test="export-infinite-canvas-key"]').trigger('click')
-
-    expect(saveAs).toHaveBeenCalledOnce()
-    expect(saveAs.mock.calls[0][1]).toBe('infinite-canvas-key-1.json')
-    const file = saveAs.mock.calls[0][0] as Blob
-    const content = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(String(reader.result))
-      reader.onerror = () => reject(reader.error)
-      reader.readAsText(file)
-    })
-    expect(JSON.parse(content)).toEqual({
-      app: 'sub2api', target: 'infinite-canvas', version: 1,
-      keyId: 1, name: 'test-key', baseUrl: window.location.origin, apiKey: 'sk-test-key',
-    })
-    expect(showSuccess).toHaveBeenCalledWith('keys.exportedToInfiniteCanvas')
-    wrapper.unmount()
   })
 
   it('opens bulk editing with only selected visible keys', async () => {

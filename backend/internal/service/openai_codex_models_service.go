@@ -536,13 +536,6 @@ func newConfiguredCodexModelDescriptor(modelID string) configuredCodexModelDescr
 		}
 	}
 
-	// 6.3 优先使用同步的 Codex 描述，保留 Persistent 档位及官方工具能力。
-	if openai.GPT63ModelID(modelID) != "" {
-		if err := json.Unmarshal(openai.CodexGPT63AstraMetadata, &descriptor); err != nil {
-			panic(err)
-		}
-		descriptor.Slug = modelID
-	}
 	return descriptor
 }
 
@@ -1308,34 +1301,6 @@ func accountCodexModelSupportsImageInput(account *Account, upstreamModel string)
 	}
 }
 
-// 仅官方 Responses 路径或明确声明能力的 OAuth 清单可以公开 6.3 音频输入。
-func accountCodexModelSupportsAudioInput(account *Account, modelID string, modalities []string) bool {
-	if account == nil || openai.GPT63ModelID(modelID) == "" || shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
-		return false
-	}
-	official := account.IsOpenAIOAuthLike() || (account.IsOpenAIApiKey() && isOfficialOpenAIModelsBaseURL(account.GetOpenAIBaseURL()))
-	if !official {
-		return false
-	}
-	if len(modalities) > 0 {
-		return stringSliceContains(modalities, "audio")
-	}
-	return true
-}
-
-func codexAudioInputModalities(modalities []string, allowAudio bool) []string {
-	result := make([]string, 0, len(modalities)+1)
-	for _, modality := range modalities {
-		if modality != "audio" {
-			result = append(result, modality)
-		}
-	}
-	if allowAudio {
-		result = append(result, "audio")
-	}
-	return result
-}
-
 func isOfficialOpenAICodexAccount(account *Account) bool {
 	if account == nil || account.Platform != PlatformOpenAI {
 		return false
@@ -2094,7 +2059,6 @@ func CodexModelsManifestETag(body []byte) string {
 }
 
 var apiKeyCodexModelsWithoutResponsesLite = map[string]struct{}{
-	"gpt-6.3-astra": {},
 	"gpt-6-astra":   {},
 	"gpt-5.6-sol":   {},
 	"gpt-5.6-terra": {},
@@ -2131,8 +2095,6 @@ func adjustAPIKeyCodexModelsManifest(body []byte, account *Account) ([]byte, err
 		}
 		if isOpenAIGPT6AstraModel(target) {
 			target = "gpt-6-astra"
-		} else if base := openai.GPT63ModelID(target); base != "" {
-			target = base
 		}
 		if _, targeted := apiKeyCodexModelsWithoutResponsesLite[target]; !targeted {
 			continue
@@ -2439,26 +2401,11 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 
 		descriptor := newConfiguredCodexModelDescriptor(slug)
 		descriptor.SupportsSearchTool = shouldForwardOpenAIResponsesViaRawChatCompletions(account)
-		capabilityModel := slug
-		if account != nil {
-			capabilityModel = account.GetMappedModel(slug)
-		}
-		if openai.GPT63ModelID(capabilityModel) != "" {
-			descriptor.ModelMessages.InstructionsTemplate = codexInstructionsTemplateForModel(capabilityModel)
-		}
-		var declaredModalities []string
-		_ = json.Unmarshal(model["input_modalities"], &declaredModalities)
-		if len(declaredModalities) == 0 && account != nil {
-			if synced, ok := account.GetUpstreamModelMetadata(capabilityModel); ok {
-				declaredModalities = normalizeCodexInputModalities(synced.InputModalities)
-			}
-		}
-		descriptor.InputModalities = codexAudioInputModalities(descriptor.InputModalities, accountCodexModelSupportsAudioInput(account, capabilityModel, declaredModalities))
 		if accountCodexModelSupportsImageInput(account, slug) {
-			descriptor.InputModalities = codexAudioInputModalities([]string{"text", "image"}, accountCodexModelSupportsAudioInput(account, capabilityModel, declaredModalities))
+			descriptor.InputModalities = []string{"text", "image"}
 		}
 		if forceOfficialImage {
-			descriptor.InputModalities = codexAudioInputModalities([]string{"text", "image"}, accountCodexModelSupportsAudioInput(account, capabilityModel, declaredModalities))
+			descriptor.InputModalities = []string{"text", "image"}
 			descriptor.SupportsImageDetailOriginal = true
 		}
 		defaultBody, err := json.Marshal(descriptor)
@@ -2470,14 +2417,13 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			return nil, fmt.Errorf("decode default model %q: %w", slug, err)
 		}
 
+		capabilityModel := slug
+		if account != nil {
+			capabilityModel = account.GetMappedModel(slug)
+		}
 		capabilities := accountCodexToolCapabilities(account, capabilityModel)
 		modelChanged := applyCodexToolCapabilities(model, capabilities, false)
 		if completeDescriptor {
-			if openai.GPT63ModelID(capabilityModel) != "" {
-				if err := clearLegacyGPT63AstraTemplate(model); err != nil {
-					return nil, fmt.Errorf("clear legacy GPT-6.3 template: %w", err)
-				}
-			}
 			merged, err := mergeMissingCodexModelFields(model, defaults)
 			if err != nil {
 				return nil, fmt.Errorf("complete model %q: %w", slug, err)
@@ -2485,7 +2431,7 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 			modelChanged = merged || modelChanged
 		}
 		if forceOfficialImage {
-			modalities, err := json.Marshal(descriptor.InputModalities)
+			modalities, err := json.Marshal([]string{"text", "image"})
 			if err != nil {
 				return nil, fmt.Errorf("encode input modalities for model %q: %w", slug, err)
 			}
@@ -2523,28 +2469,6 @@ func completeAPIKeyCodexModelsManifestMetadata(body []byte, completeAll bool, ac
 		return nil, fmt.Errorf("encode JSON object: %w", err)
 	}
 	return completed, nil
-}
-
-// 仅清除空模板或与旧 GPT-5.5 默认模板完全一致的内容，不覆盖上游自定义提示词。
-func clearLegacyGPT63AstraTemplate(model map[string]json.RawMessage) error {
-	var messages map[string]json.RawMessage
-	if json.Unmarshal(model["model_messages"], &messages) != nil || messages == nil {
-		return nil
-	}
-	var template string
-	if json.Unmarshal(messages["instructions_template"], &template) != nil {
-		return nil
-	}
-	if template != "" && template != openai.CodexBaseInstructionsForModel("gpt-5.5") {
-		return nil
-	}
-	delete(messages, "instructions_template")
-	encoded, err := json.Marshal(messages)
-	if err != nil {
-		return err
-	}
-	model["model_messages"] = encoded
-	return nil
 }
 
 func mergeMissingCodexModelFields(current, defaults map[string]json.RawMessage) (bool, error) {
