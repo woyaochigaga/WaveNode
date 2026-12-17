@@ -24,10 +24,7 @@ services:
   # Sub2API Application
   # ===========================================================================
   sub2api:
-    # 从当前仓库源码构建，确保本地修改会进入生产镜像。
-    build:
-      context: ..
-      dockerfile: Dockerfile
+    # 由本地编译并上传镜像，服务器只负责运行；开发构建使用 dev 配置。
     image: sub2api:local
     container_name: sub2api
     restart: unless-stopped

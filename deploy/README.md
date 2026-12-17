@@ -21,8 +21,8 @@ This directory contains files for deploying Sub2API on Linux servers and Apple-s
 | `APPLE_CONTAINER.md` | Apple `container` deployment and operations guide |
 | `.env.example` | Container environment variables template |
 | `.env.production.example` | Safer production `.env` starter template |
-| `publish-remote.sh` | Local rsync + remote health-checked release entrypoint |
-| `update-local.sh` | Remote build, health check, and image rollback script |
+| `publish-remote.sh` | Local image build + SSH upload + health-checked release |
+| `update-local.sh` | Remote image import, health check, and image rollback script |
 | `DOCKER.md` | Docker Hub documentation |
 | `install.sh` | One-click binary installation script |
 | `install-datamanagementd.sh` | datamanagementd 一键安装脚本 |
@@ -102,16 +102,15 @@ docker compose --env-file .env -f docker-compose.local.yml config --quiet
 
 Keep `BIND_HOST=127.0.0.1` when Caddy/Nginx is on the same server. Set `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `ADMIN_PASSWORD`, `JWT_SECRET`, and `TOTP_ENCRYPTION_KEY` before the first start. Never replace the last two on a running installation unless you intentionally accept session and TOTP invalidation.
 
-### Publish with health check and rollback
-
-From the local repository, use the release wrapper instead of manually running `rsync` and `docker compose` separately:
+### 本地编译并发布现有线上环境
 
 ```bash
-chmod +x deploy/publish-remote.sh deploy/update-local.sh
-./deploy/publish-remote.sh root@your-server /opt/sub2api ~/.ssh/id_ed25519
+bash deploy/publish-remote.sh root@your-server /opt/sub2api ~/.ssh/id_ed25519
 ```
 
-The wrapper excludes `.env` and persistent data, validates the Compose file, builds the new image, waits for the container health check, and restores the previous image tag if the updated container becomes unhealthy. Image rollback cannot undo an already-applied database migration, so keep the existing database backup procedure for releases that change schema.
+在仓库根目录执行。脚本自动检测服务器架构，在本机 Docker 内构建镜像，经 SSH 上传，线上导入并只重建应用容器。服务器不再编译源码。保留现有 `.env`、数据库和 Redis；健康检查失败时尝试恢复旧镜像及配置。容器切换会短暂中断请求，镜像回退不能撤销数据库迁移。
+
+`docker-compose.local.yml` 现在只运行 `sub2api:local`，首次安装需先准备该镜像；源码开发使用 `docker-compose.dev.yml`。详细更新命令见 [中文发布说明](../README_CN.md)。
 
 ### Method 2: Manual Deployment
 

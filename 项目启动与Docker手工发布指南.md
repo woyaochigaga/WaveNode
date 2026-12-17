@@ -1,5 +1,7 @@
 # Sub2API 项目启动与 Docker Compose 手工发布指南
 
+> 当前发布入口已改为本地构建镜像、SSH 上传、线上运行，具体命令以 [README_CN.md](README_CN.md) 为准。本文旧的服务器构建、源码同步及 local Compose 自动构建说明不再适用于生产更新；local Compose 首次启动也需先准备 sub2api:local 镜像。
+
 > 适用范围：本项目本地开发、单台服务器部署和每周手工迭代。命令默认在项目根目录执行。
 
 ## 一、先理解项目由什么组成
