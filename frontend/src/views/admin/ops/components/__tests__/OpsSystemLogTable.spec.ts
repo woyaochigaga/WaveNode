@@ -104,7 +104,7 @@ describe('OpsSystemLogTable host support', () => {
   it('renders the host and sends it with list and cleanup filters', async () => {
     const wrapper = mount(OpsSystemLogTable, {
       global: {
-        stubs: {
+        stubs: { OpsLiveLogPanel: true,
           Select: SelectStub,
           Pagination: PaginationStub,
         },
@@ -136,7 +136,7 @@ describe('OpsSystemLogTable host support', () => {
   it('keeps database access-log persistence opt-in', async () => {
     const wrapper = mount(OpsSystemLogTable, {
       global: {
-        stubs: {
+        stubs: { OpsLiveLogPanel: true,
           Select: SelectStub,
           Pagination: PaginationStub,
         },
@@ -160,7 +160,7 @@ describe('OpsSystemLogTable host support', () => {
 
 describe('rolling log retention settings', () => {
   const mountTable = () => mount(OpsSystemLogTable, {
-    global: { stubs: { Select: SelectStub, Pagination: PaginationStub } }
+    global: { stubs: { OpsLiveLogPanel: true, Select: SelectStub, Pagination: PaginationStub } }
   })
   const saveButton = (wrapper: ReturnType<typeof mountTable>) => wrapper.findAll('button').find(button => button.text() === 'admin.ops.systemLogs.saveAndApply')!
 

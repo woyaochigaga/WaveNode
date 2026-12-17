@@ -1304,6 +1304,7 @@ func (h *AccountHandler) Test(c *gin.Context) {
 	}
 
 	// SSE 保持旧事件兼容，同时把终态摘要交给审计中间件记录。
+	service.EnableAccountTestDiagnostics(c)
 	result, err := h.accountTestService.TestAccountConnectionWithResult(c, accountID, req.ModelID, req.Prompt, req.Mode, opts)
 	if result != nil {
 		servermiddleware.SetAuditExtra(c, map[string]any{
@@ -2693,25 +2694,36 @@ func (h *AccountHandler) GetAvailableModels(c *gin.Context) {
 		return
 	}
 
+	// catalog 模式向测试界面说明模型来源；旧客户端继续收到模型数组。
+	source, warning := "configured", ""
+	respondModels := func(models []openai.Model) {
+		if c.Query("catalog") == "true" {
+			response.Success(c, gin.H{"models": models, "source": source, "warning": warning})
+		} else {
+			response.Success(c, models)
+		}
+	}
 	// Handle OpenAI accounts
 	if account.IsOpenAI() {
 		// Prefer the shared, account-keyed upstream catalog. If discovery fails,
 		// retain the legacy local catalog below so the test dialog remains usable.
 		if h.accountTestService != nil {
 			if models, fetchErr := h.accountTestService.FetchOpenAIAccountModels(c.Request.Context(), account); fetchErr == nil {
-				response.Success(c, models)
+				source = "upstream"
+				respondModels(models)
 				return
 			}
 		}
+		source, warning = "fallback", "UPSTREAM_MODEL_DISCOVERY_FAILED"
 		// OpenAI 自动透传会绕过常规模型改写，测试/模型列表也应回落到默认模型集。
 		if account.IsOpenAIPassthroughEnabled() {
-			response.Success(c, openai.DefaultModels)
+			respondModels(openai.DefaultModels)
 			return
 		}
 
 		mapping := account.GetModelMapping()
 		if len(mapping) == 0 {
-			response.Success(c, openai.DefaultModels)
+			respondModels(openai.DefaultModels)
 			return
 		}
 
@@ -2735,7 +2747,7 @@ func (h *AccountHandler) GetAvailableModels(c *gin.Context) {
 				})
 			}
 		}
-		response.Success(c, models)
+		respondModels(models)
 		return
 	}
 

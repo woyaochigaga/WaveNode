@@ -28,6 +28,25 @@ export default {
       loadingText: '加载中...',
       ready: '就绪',
       autoRefreshRemaining: '剩余 {seconds}s',
+      liveLogs: {
+        title: '实时应用日志',
+        scope: '当前服务实例 · 受日志级别与采样配置影响 · 历史记录见下方系统日志',
+        stop: '停止接收',
+        start: '继续接收',
+        gap: '日志回放窗口已溢出或服务实例发生变化，部分日志可能缺失；请查询历史日志。',
+        empty: '等待匹配的应用日志…',
+        follow: '跟随最新日志',
+        count: '已显示 {count} 条 / 最多 1000 条',
+        trimmed: '较早记录已移出窗口',
+        download: '下载日志',
+        states: {
+          stopped: '已停止',
+          connecting: '正在连接',
+          live: '实时接收中',
+          reconnecting: '正在重连',
+          error: '连接失败',
+        }
+      },
       systemLogs: {
         title: '系统日志',
         description: '优先显示最新日志，可按条件筛选、搜索和清理。',

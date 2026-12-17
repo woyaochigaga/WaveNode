@@ -584,9 +584,15 @@ export async function setSchedulable(id: number, schedulable: boolean): Promise<
  * @param id - Account ID
  * @returns List of available models for this account
  */
-export async function getAvailableModels(id: number): Promise<ClaudeModel[]> {
-  const { data } = await apiClient.get<ClaudeModel[]>(`/admin/accounts/${id}/models`)
-  return data
+export async function getAvailableModels(id: number, onSource?: (source: string) => void): Promise<ClaudeModel[]> {
+  // 旧平台仍返回数组；OpenAI catalog 响应额外说明上游发现是否回退。
+  const { data } = await apiClient.get<ClaudeModel[] | { models: ClaudeModel[]; source: string }>(`/admin/accounts/${id}/models`, { params: { catalog: true } })
+  if (Array.isArray(data)) {
+    onSource?.('configured')
+    return data
+  }
+  onSource?.(data.source)
+  return data.models || []
 }
 
 export interface SyncUpstreamModelsResult {

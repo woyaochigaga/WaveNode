@@ -36,13 +36,21 @@
           :loading="loadingModels"
           :disabled="loadingModels || status === 'connecting'"
           searchable
+          creatable
+          :creatable-prefix="t('common.connectionTest.useModel')"
           :placeholder="modelPlaceholder"
           :empty-text="t('common.connectionTest.noModels')"
         />
+        <div class="flex items-center justify-between gap-3 text-xs text-gray-500">
+          <span>{{ t('common.connectionTest.customModelHint') }}</span>
+          <button type="button" class="shrink-0 py-2 text-primary-600" :disabled="loadingModels || status === 'connecting'" @click="loadModels">{{ t('common.refresh') }}</button>
+        </div>
         <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">
           {{ t('common.connectionTest.nonBillableHint') }}
         </p>
       </div>
+
+      <TestDiagnostics :entries="diagnostics" :failed="status === 'error'" />
 
       <div
         ref="terminalRef"
@@ -123,7 +131,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import { keysAPI } from '@/api'
@@ -133,6 +141,8 @@ import { useClipboard } from '@/composables/useClipboard'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
+import TestDiagnostics from './TestDiagnostics.vue'
+import { formatTestDiagnostics, type TestDiagnostic } from '@/utils/testDiagnostics'
 
 type TestStatus = 'idle' | 'connecting' | 'success' | 'error'
 type TestTargetType = 'group' | 'api-key'
@@ -143,7 +153,9 @@ interface OutputLine {
 }
 
 interface TestEvent {
-  type: 'test_start' | 'content' | 'status' | 'test_complete' | 'error'
+  type: 'test_start' | 'content' | 'status' | 'test_complete' | 'error' | 'diagnostic' | 'summary'
+  diagnostic?: TestDiagnostic
+  result?: { status: string; latency_ms: number; message?: string; http_status?: number; stage?: string }
   text?: string
   model?: string
   status?: string
@@ -181,6 +193,7 @@ const selectedModel = ref<string | number | boolean | null>('')
 const loadingModels = ref(false)
 const status = ref<TestStatus>('idle')
 const outputLines = ref<OutputLine[]>([])
+const diagnostics = ref<TestDiagnostic[]>([])
 const streamingContent = ref('')
 const errorMessage = ref('')
 let abortController: AbortController | null = null
@@ -218,12 +231,12 @@ const hasCopyableOutput = computed(
 const loadModels = async () => {
   if (!props.targetId) return
   loadingModels.value = true
-  selectedModel.value = ''
+  const previousModel = String(selectedModel.value || '')
   try {
     availableModels.value = props.targetType === 'group'
       ? await adminAPI.groups.getTestModels(props.targetId)
       : await keysAPI.getTestModels(props.targetId)
-    selectedModel.value = preferredModel(availableModels.value)
+    selectedModel.value = previousModel || preferredModel(availableModels.value)
     if (!selectedModel.value) {
       setError(t('common.connectionTest.noModels'))
     }
@@ -248,6 +261,7 @@ const preferredModel = (models: string[]): string => {
 const resetOutput = () => {
   status.value = 'idle'
   outputLines.value = []
+  diagnostics.value = []
   streamingContent.value = ''
   errorMessage.value = ''
   testStartedAt = null
@@ -342,6 +356,18 @@ const localizeTestError = (reason: unknown, fallback: string): string => {
 
 const handleEvent = (event: TestEvent) => {
   switch (event.type) {
+    case 'diagnostic':
+      if (event.diagnostic) diagnostics.value = [...diagnostics.value, event.diagnostic].slice(-200)
+      break
+    case 'summary':
+      if (event.result) {
+        const success = event.result.status === 'success'
+        status.value = success ? 'success' : 'error'
+        if (!success) errorMessage.value = event.result.message || t('common.connectionTest.failed')
+        addLine(t('common.connectionTest.summary', { stage: event.result.stage || '-', duration: event.result.latency_ms, status: event.result.http_status || '-' }))
+        emitTestResult(success ? 'success' : 'error', event.result.message)
+      }
+      break
     case 'status':
       if (event.status === 'route_selected') {
         addLine(t('common.connectionTest.routeSelected'), 'text-cyan-300')
@@ -391,11 +417,12 @@ const startTest = async () => {
   status.value = 'connecting'
   addLine(t('common.connectionTest.starting', { name: props.targetName }), 'text-blue-300')
   abortStream()
-  abortController = new AbortController()
+  const connection = new AbortController()
+  abortController = connection
   requestTimedOut = false
   requestTimeout = setTimeout(() => {
     requestTimedOut = true
-    abortController?.abort()
+    connection.abort()
   }, connectionTestTimeoutMs)
 
   const path = props.targetType === 'group'
@@ -414,7 +441,7 @@ const startTest = async () => {
         [scopeHeader]: '1'
       },
       body: JSON.stringify({ model_id: String(selectedModel.value || '') }),
-      signal: abortController.signal
+      signal: connection.signal
     })
     if (!response.ok) throw new Error(await readHTTPError(response))
 
@@ -425,6 +452,7 @@ const startTest = async () => {
     let buffer = ''
     while (true) {
       const { done, value } = await reader.read()
+      if (abortController !== connection) return
       if (done) break
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
@@ -444,6 +472,7 @@ const startTest = async () => {
       throw new Error(t('common.connectionTest.incompleteResponse'))
     }
   } catch (error) {
+    if (abortController !== connection) return
     if (error instanceof DOMException && error.name === 'AbortError') {
       if (requestTimedOut) {
         const message = t('common.connectionTest.timeout')
@@ -460,10 +489,12 @@ const startTest = async () => {
     addLine(message, 'text-red-300')
     emitTestResult('error', message)
   } finally {
-    abortController = null
-    if (requestTimeout) clearTimeout(requestTimeout)
-    requestTimeout = null
-    requestTimedOut = false
+    if (abortController === connection) {
+      abortController = null
+      if (requestTimeout) clearTimeout(requestTimeout)
+      requestTimeout = null
+      requestTimedOut = false
+    }
   }
 }
 
@@ -479,6 +510,7 @@ const handlePrimaryAction = async () => {
 
 const copyOutput = () => {
   const content = [
+    formatTestDiagnostics(diagnostics.value),
     ...outputLines.value.map((line) => line.text),
     streamingContent.value,
     errorMessage.value
@@ -497,8 +529,10 @@ watch(
       return
     }
     resetOutput()
+    selectedModel.value = ''
     await loadModels()
   },
   { immediate: true }
 )
+onBeforeUnmount(abortStream)
 </script>

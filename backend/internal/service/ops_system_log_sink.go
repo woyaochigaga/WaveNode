@@ -26,6 +26,7 @@ type OpsSystemLogSinkHealth struct {
 }
 
 type OpsSystemLogSink struct {
+	live    opsLiveLogBuffer // 实时窗口不依赖数据库是否可写。
 	opsRepo OpsRepository
 	host    string
 
@@ -130,7 +131,7 @@ func (s *OpsSystemLogSink) Stop() {
 }
 
 func (s *OpsSystemLogSink) WriteLogEvent(event *logger.LogEvent) {
-	if s == nil || event == nil || !s.shouldIndex(event) {
+	if s == nil || event == nil {
 		return
 	}
 	if s.ctx != nil {
@@ -141,6 +142,10 @@ func (s *OpsSystemLogSink) WriteLogEvent(event *logger.LogEvent) {
 		}
 	}
 
+	s.live.append(event, s.host)
+	if !s.shouldIndex(event) {
+		return
+	}
 	select {
 	case s.queue <- event:
 	default:

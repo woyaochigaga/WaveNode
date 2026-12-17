@@ -263,4 +263,35 @@ describe('ConnectionTestModal', () => {
     }))
     vi.useRealTimers()
   })
+  it('accepts a custom model even when model discovery fails and displays server diagnostics', async () => {
+    getGroupTestModels.mockRejectedValueOnce(new Error('catalog unavailable'))
+    const encoder = new TextEncoder()
+    const events = [
+      { type: 'diagnostic', diagnostic: { request_id: 'request-42', time: '2026-12-17T00:00:00Z', elapsed_ms: 12, stage: 'routing', level: 'info', account_id: 42, account_name: 'Upstream A', requested_model: 'gpt-future-custom', upstream_model: 'gpt-future-custom' } },
+      { type: 'diagnostic', diagnostic: { request_id: 'request-42', elapsed_ms: 100, stage: 'error', level: 'error', account_id: 42, account_name: 'Upstream A', message: 'API returned 429: rate limit' } },
+      { type: 'error', error: 'rate limit' },
+      { type: 'summary', result: { status: 'failed', latency_ms: 100, http_status: 429, stage: 'rate_limit' } }
+    ]
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join('')))
+        controller.close()
+      }
+    }))))
+    const wrapper = mountModal()
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    wrapper.findComponent(SelectStub).vm.$emit('update:modelValue', 'gpt-future-custom')
+    await flushPromises()
+    const button = wrapper.findAll('button').find((button) => button.text().includes('common.connectionTest.retry'))!
+    await button.trigger('click')
+    await flushPromises()
+    expect(fetch).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ body: JSON.stringify({ model_id: 'gpt-future-custom' }) }))
+    expect(wrapper.text()).toContain('Upstream A')
+    expect(wrapper.text()).toContain('API returned 429')
+    expect(wrapper.find('details').attributes()).toHaveProperty('open')
+    expect(wrapper.find('a').attributes('href')).toContain('request_id=request-42')
+    wrapper.unmount()
+  })
+
 })

@@ -48,7 +48,7 @@ func (e *connectionTestFailure) Error() string {
 	return e.Message
 }
 
-var connectionTestHTTPStatusPattern = regexp.MustCompile(`\b(401|403|407|408|429|5\d\d)\b`)
+var connectionTestHTTPStatusPattern = regexp.MustCompile(`\b([45]\d\d)\b`)
 
 // classifyConnectionTestFailure 将历史自由文本错误收敛为稳定分类。
 // 新代码可传入显式错误码；旧代码继续通过 HTTP 状态和网络错误特征兼容识别。

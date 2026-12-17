@@ -120,6 +120,10 @@ func (h *APIKeyHandler) Test(c *gin.Context) {
 
 	var req apiKeyConnectionTestRequest
 	_ = c.ShouldBindJSON(&req)
+	// 用户接口也可能由管理员使用，详细诊断仅依赖服务端认证角色。
+	if role, ok := middleware2.GetUserRoleFromContext(c); ok && role == service.RoleAdmin {
+		service.EnableAccountTestDiagnostics(c)
+	}
 	_ = h.accountTestService.TestGroupConnection(c, key.Group, req.ModelID, "", "")
 }
 

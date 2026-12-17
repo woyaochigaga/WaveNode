@@ -63,12 +63,22 @@
         <Select
           v-model="selectedModelId"
           :options="modelOptionsForMode"
+          searchable
+          creatable
+          :creatable-prefix="t('common.connectionTest.useModel')"
           :disabled="loadingModels || status === 'connecting'"
           value-key="id"
           label-key="display_name"
           :placeholder="loadingModels ? t('common.loading') + '...' : t('admin.accounts.selectTestModel')"
         />
       </div>
+
+      <div v-if="showModelSelect" class="flex items-center justify-between gap-3 text-xs text-gray-500">
+        <span>{{ t('common.connectionTest.customModelHint') }}</span>
+        <button type="button" class="shrink-0 py-2 text-primary-600" :disabled="loadingModels || status === 'connecting'" @click="loadAvailableModels">{{ t('common.refresh') }}</button>
+      </div>
+      <p v-if="modelSource" class="text-xs text-gray-500">{{ t(`common.connectionTest.modelSources.${modelSource}`) }}</p>
+      <TestDiagnostics :entries="diagnostics" :failed="status === 'error'" />
 
       <div v-if="isOpenAIAccount" class="space-y-1.5">
         <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -438,10 +448,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
+import TestDiagnostics from '@/components/common/TestDiagnostics.vue'
+import { formatTestDiagnostics, type TestDiagnostic } from '@/utils/testDiagnostics'
 import TextArea from '@/components/common/TextArea.vue'
 import { Icon } from '@/components/icons'
 import { useClipboard } from '@/composables/useClipboard'
@@ -475,6 +487,7 @@ const emit = defineEmits<{
 const terminalRef = ref<HTMLElement | null>(null)
 const status = ref<'idle' | 'connecting' | 'success' | 'error'>('idle')
 const outputLines = ref<OutputLine[]>([])
+const diagnostics = ref<TestDiagnostic[]>([])
 const streamingContent = ref('')
 const errorMessage = ref('')
 const testSummary = ref<ConnectionTestResult | null>(null)
@@ -482,6 +495,7 @@ const availableModels = ref<ClaudeModel[]>([])
 const selectedModelId = ref('')
 const testPrompt = ref('')
 const loadingModels = ref(false)
+const modelSource = ref('')
 let abortController: AbortController | null = null
 const generatedImages = ref<PreviewMedia[]>([])
 const generatedAudios = ref<PreviewMedia[]>([])
@@ -816,6 +830,7 @@ watch(
       testMode.value = 'default'
       grokTestMode.value = 'text'
       resetState()
+      selectedModelId.value = ''
       await loadAvailableModels()
       if (isGrokAccount.value) {
         pickDefaultModelForMode()
@@ -839,14 +854,15 @@ const loadAvailableModels = async () => {
   if (!props.account) return
 
   loadingModels.value = true
-  selectedModelId.value = '' // Reset selection before loading
+  modelSource.value = ''
+  const previousModel = selectedModelId.value // 刷新模型时保留管理员手填值。
   try {
-    const models = await adminAPI.accounts.getAvailableModels(props.account.id)
+    const models = await adminAPI.accounts.getAvailableModels(props.account.id, (source) => { modelSource.value = source })
     availableModels.value = props.account.platform === 'gemini' || props.account.platform === 'antigravity'
       ? sortTestModels(models)
       : models
     // Default selection by platform
-    if (availableModels.value.length > 0) {
+    if (!previousModel && availableModels.value.length > 0) {
       if (props.account.platform === 'gemini') {
         selectedModelId.value = availableModels.value[0].id
       } else {
@@ -859,7 +875,8 @@ const loadAvailableModels = async () => {
     console.error('Failed to load available models:', error)
     // Fallback to empty list
     availableModels.value = []
-    selectedModelId.value = ''
+    selectedModelId.value = previousModel
+    addLine(t('common.connectionTest.modelLoadFallback'), 'text-amber-300')
   } finally {
     loadingModels.value = false
   }
@@ -868,6 +885,7 @@ const loadAvailableModels = async () => {
 const resetState = () => {
   status.value = 'idle'
   outputLines.value = []
+  diagnostics.value = []
   streamingContent.value = ''
   errorMessage.value = ''
   testSummary.value = null
@@ -923,7 +941,8 @@ const startTest = async () => {
 
   abortStream()
 
-  abortController = new AbortController()
+  const connection = new AbortController()
+  abortController = connection
 
   try {
     const requestBody: {
@@ -971,7 +990,7 @@ const startTest = async () => {
         [ADMIN_UI_REQUEST_HEADER]: '1'
       },
       body: JSON.stringify(requestBody),
-      signal: abortController.signal
+      signal: connection.signal
     })
 
     if (!response.ok) {
@@ -988,6 +1007,7 @@ const startTest = async () => {
 
     while (true) {
       const { done, value } = await reader.read()
+      if (abortController !== connection) return
       if (done) break
 
       buffer += decoder.decode(value, { stream: true })
@@ -1008,7 +1028,9 @@ const startTest = async () => {
         }
       }
     }
+    if (status.value === 'connecting') throw new Error(t('common.connectionTest.incompleteResponse'))
   } catch (error: unknown) {
+    if (abortController !== connection) return
     if (error instanceof DOMException && error.name === 'AbortError') {
       status.value = 'idle'
       return
@@ -1017,11 +1039,14 @@ const startTest = async () => {
     const msg = error instanceof Error ? error.message : t('common.unknownError')
     errorMessage.value = msg
     addLine(t('admin.accounts.errorPrefix', { message: msg }), 'text-red-400')
+  } finally {
+    if (abortController === connection) abortController = null
   }
 }
 
 const handleEvent = (event: {
   type: string
+  diagnostic?: TestDiagnostic
   text?: string
   model?: string
   success?: boolean
@@ -1033,8 +1058,11 @@ const handleEvent = (event: {
   result?: ConnectionTestResult
 }) => {
   switch (event.type) {
+    case 'diagnostic':
+      if (event.diagnostic) diagnostics.value = [...diagnostics.value, event.diagnostic].slice(-200)
+      break
     case 'test_start':
-      addLine(t('admin.accounts.connectedToApi'), 'text-green-400')
+      addLine(t('common.connectionTest.preparingRequest'), 'text-cyan-400')
       if (event.model) {
         addLine(t('admin.accounts.usingModel', { model: event.model }), 'text-cyan-400')
       }
@@ -1172,9 +1200,10 @@ const formatTestedAt = (value: string) => {
 }
 
 const copyOutput = () => {
-  const text = outputLines.value.map((l) => l.text).join('\n')
+  const text = [formatTestDiagnostics(diagnostics.value), ...outputLines.value.map((l) => l.text), streamingContent.value, errorMessage.value].filter(Boolean).join('\n')
   copyToClipboard(text, t('admin.accounts.outputCopied'))
 }
+onBeforeUnmount(abortStream)
 </script>
 
 <style>

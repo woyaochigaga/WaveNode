@@ -54,12 +54,13 @@ const (
 
 // TestEvent represents a SSE event for account testing
 type TestEvent struct {
-	Type     string `json:"type"`
-	Text     string `json:"text,omitempty"`
-	Model    string `json:"model,omitempty"`
-	Status   string `json:"status,omitempty"`
-	Code     string `json:"code,omitempty"`
-	ImageURL string `json:"image_url,omitempty"`
+	Diagnostic *AccountTestDiagnostic `json:"diagnostic,omitempty"`
+	Type       string                 `json:"type"`
+	Text       string                 `json:"text,omitempty"`
+	Model      string                 `json:"model,omitempty"`
+	Status     string                 `json:"status,omitempty"`
+	Code       string                 `json:"code,omitempty"`
+	ImageURL   string                 `json:"image_url,omitempty"`
 	// AudioURL / VideoURL are data: or https URLs for in-browser media players.
 	AudioURL string `json:"audio_url,omitempty"`
 	VideoURL string `json:"video_url,omitempty"`
@@ -384,6 +385,7 @@ func (s *AccountTestService) TestAccountConnection(c *gin.Context, accountID int
 
 // TestAccountConnectionWithResult 在保留原 SSE 流的同时返回统一终态结果，供审计和后台任务复用。
 func (s *AccountTestService) TestAccountConnectionWithResult(c *gin.Context, accountID int64, modelID string, prompt string, mode string, opts ...AccountTestOptions) (*ConnectionTestResult, error) {
+	trace := s.beginTestTrace(c, modelID)
 	startedAt := time.Now()
 	testOpts := firstAccountTestOptions(opts)
 	originalRequest := c.Request
@@ -400,6 +402,8 @@ func (s *AccountTestService) TestAccountConnectionWithResult(c *gin.Context, acc
 		return result, testErr
 	}
 
+	trace.account = account
+	s.testDiagnostic(c, "routing", "info", "已选中上游账号")
 	err = s.testAccountConnection(c, account, modelID, prompt, mode, testOpts)
 	result := buildAccountConnectionTestResult(ctx, account, startedAt, err)
 	s.sendEvent(c, TestEvent{Type: "summary", Result: result})
@@ -480,6 +484,24 @@ func (s *AccountTestService) GetGroupTestModels(ctx context.Context, group *Grou
 	}
 
 	candidates := defaultModelsListCandidateIDs(group.Platform)
+	// 复用账号级上游目录缓存；总耗时有上限，发现失败仍保留手填与本地推荐。
+	discoveryCtx, cancelDiscovery := context.WithTimeout(ctx, 4*time.Second)
+	defer cancelDiscovery()
+	if s.openaiGatewayService != nil {
+		for i := range accounts {
+			if discoveryCtx.Err() != nil {
+				break
+			}
+			if !accounts[i].IsOpenAI() || !groupTestAccountMatchesPlatform(group.Platform, &accounts[i]) {
+				continue
+			}
+			if models, err := s.FetchOpenAIAccountModels(discoveryCtx, &accounts[i]); err == nil {
+				for _, model := range models {
+					candidates = append(candidates, model.ID)
+				}
+			}
+		}
+	}
 	if group.ModelAllowlistEnabled() {
 		for _, model := range group.ModelAllowlist.Models {
 			model = strings.TrimSpace(model)
@@ -551,6 +573,7 @@ func (s *AccountTestService) TestGroupConnection(c *gin.Context, group *Group, m
 	}
 
 	modelID = strings.TrimSpace(modelID)
+	trace := s.beginTestTrace(c, modelID)
 	if modelID == "" {
 		models, err := s.GetGroupTestModels(c.Request.Context(), group)
 		if err != nil {
@@ -562,6 +585,7 @@ func (s *AccountTestService) TestGroupConnection(c *gin.Context, group *Group, m
 			return s.sendErrorCodeAndEnd(c, reason, message)
 		}
 		modelID = models[0]
+		trace.model = modelID
 	}
 	if group.ModelAllowlistEnabled() && !group.ModelAllowlist.Allows(modelID) {
 		return s.sendErrorCodeAndEnd(
@@ -614,6 +638,13 @@ func groupTestAccountSupportsModel(groupPlatform string, account *Account, model
 		return true
 	}
 
+	// 新发布的 GPT/o 系列文本模型可交给 OpenAI 上游验证；未知跨厂商别名仍需显式映射。
+	if account.IsOpenAI() {
+		name := strings.ToLower(model)
+		if strings.HasPrefix(name, "gpt-") || (len(name) > 1 && name[0] == 'o' && name[1] >= '0' && name[1] <= '9') {
+			return true
+		}
+	}
 	// 空映射通常表示“允许所有模型”，但在组合分组中会让 Anthropic 账号误认 OpenAI 模型。
 	// 没有显式映射时，将账号限制在自身平台的已知模型目录内。
 	for _, candidate := range defaultModelsListCandidateIDs(account.Platform) {
@@ -815,6 +846,7 @@ func (s *AccountTestService) testClaudeAccountConnection(c *gin.Context, account
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -887,6 +919,7 @@ func (s *AccountTestService) testClaudeVertexServiceAccountConnection(c *gin.Con
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -973,6 +1006,7 @@ func (s *AccountTestService) testBedrockAccountConnection(c *gin.Context, ctx co
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	body, _ := io.ReadAll(resp.Body)
 
@@ -1103,7 +1137,7 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 	// Send test_start event once. A task-invalid Agent Identity response may
 	// restart this probe after registering a replacement task.
 	if !agentIdentityTaskRecoveryWasTried(ctx) {
-		s.sendEvent(c, TestEvent{Type: "test_start", Model: testModelID})
+		s.sendEvent(c, TestEvent{Type: "test_start", Model: upstreamTestModelID})
 	}
 
 	req, err := http.NewRequestWithContext(ctx, "POST", apiURL, bytes.NewReader(payloadBytes))
@@ -1158,11 +1192,13 @@ func (s *AccountTestService) testOpenAIAccountConnection(c *gin.Context, account
 		proxyURL = account.Proxy.URL()
 	}
 
+	s.testDiagnostic(c, "upstream", "info", "正在请求上游："+req.URL.Path)
 	resp, err := s.doOpenAIAccountTestUpstream(req, proxyURL, account, true)
 	if err != nil {
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	if isOAuth && s.accountRepo != nil {
 		if updates, err := extractOpenAICodexProbeUpdates(resp); err == nil && len(updates) > 0 {
@@ -1485,6 +1521,7 @@ func (s *AccountTestService) testGrokResponsesConnection(c *gin.Context, ctx con
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Grok Responses API request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	s.observeGrokTestResponse(withGrokTeamRateLimitModel(ctx, testModelID), account, resp)
 
@@ -1577,6 +1614,7 @@ func (s *AccountTestService) testGrokImageGeneration(c *gin.Context, ctx context
 		}
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 	s.observeGrokTestResponse(ctx, account, resp)
 
 	body, err := io.ReadAll(resp.Body)
@@ -1664,6 +1702,7 @@ func (s *AccountTestService) testGrokVideoGeneration(c *gin.Context, ctx context
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Grok video request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 	s.observeGrokTestResponse(ctx, account, resp)
 
 	body, err := io.ReadAll(resp.Body)
@@ -1850,6 +1889,7 @@ User query:
 		return s.sendErrorAndEnd(c, fmt.Sprintf("standalone web_search probe failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 	s.observeGrokTestResponse(withGrokTeamRateLimitModel(ctx, grokDefaultResponsesModel), account, resp)
 
 	body, _ := io.ReadAll(resp.Body)
@@ -2022,6 +2062,7 @@ func (s *AccountTestService) testGrokSTT(c *gin.Context, ctx context.Context, ac
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Grok STT failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 	s.observeGrokTestResponse(ctx, account, resp)
 	respBody, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
@@ -2387,11 +2428,13 @@ func (s *AccountTestService) testOpenAIChatCompletionsConnection(
 		proxyURL = account.Proxy.URL()
 	}
 
+	s.testDiagnostic(c, "upstream", "info", "正在请求上游："+req.URL.Path)
 	resp, err := s.httpUpstream.DoWithTLS(req, proxyURL, account.ID, account.Concurrency, s.tlsFPProfileService.ResolveTLSProfile(account))
 	if err != nil {
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Chat Completions API (/v1/chat/completions) request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -2520,6 +2563,7 @@ func (s *AccountTestService) testOpenAICompactConnection(c *gin.Context, account
 		proxyURL = account.Proxy.URL()
 	}
 
+	s.testDiagnostic(c, "upstream", "info", "正在请求上游："+req.URL.Path)
 	resp, err := s.doOpenAIAccountTestUpstream(req, proxyURL, account, true)
 	if err != nil {
 		if s.accountRepo != nil {
@@ -2530,6 +2574,7 @@ func (s *AccountTestService) testOpenAICompactConnection(c *gin.Context, account
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	body = redactAgentIdentitySensitiveBodyForAccount(ctx, s.accountRepo, credentialAccount, body)
@@ -2676,6 +2721,7 @@ func (s *AccountTestService) testGeminiAccountConnection(c *gin.Context, account
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(resp.Body)
@@ -3304,6 +3350,7 @@ func (s *AccountTestService) testOpenAIImageAPIKey(c *gin.Context, ctx context.C
 		return s.sendErrorAndEnd(c, fmt.Sprintf("Request failed: %s", err.Error()))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	s.testDiagnostic(c, "headers", "info", fmt.Sprintf("上游返回 HTTP %d", resp.StatusCode))
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -3498,6 +3545,7 @@ func (s *AccountTestService) testOpenAIImageOAuth(c *gin.Context, ctx context.Co
 }
 
 func (s *AccountTestService) sendEvent(c *gin.Context, event TestEvent) {
+	s.traceTestEvent(c, event)
 	if event.Type == "test_complete" {
 		if suppress, ok := c.Get(accountTestSuppressCompletionContextKey); ok {
 			if suppressCompletion, _ := suppress.(bool); suppressCompletion {

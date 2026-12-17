@@ -697,6 +697,7 @@ func (h *GroupHandler) Test(c *gin.Context) {
 
 	var req groupConnectionTestRequest
 	_ = c.ShouldBindJSON(&req)
+	service.EnableAccountTestDiagnostics(c)
 	_ = h.accountTestService.TestGroupConnection(c, group, req.ModelID, "", "")
 }
 

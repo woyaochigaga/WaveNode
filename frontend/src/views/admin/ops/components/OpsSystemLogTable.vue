@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import LogRetentionSelect from './LogRetentionSelect.vue'
+import OpsLiveLogPanel from './OpsLiveLogPanel.vue'
 import { opsAPI, type OpsRuntimeLogConfig, type OpsSystemLog, type OpsSystemLogSinkHealth } from '@/api/admin/ops'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'
@@ -60,7 +61,7 @@ const filters = reactive({
   host: '',
   level: '',
   component: '',
-  request_id: '',
+  request_id: new URLSearchParams(window.location.search).get('request_id') || '',
   client_request_id: '',
   user_id: '',
   api_key_id: '',
@@ -400,6 +401,7 @@ onMounted(async () => {
 
 <template>
   <section class="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-dark-700 dark:bg-dark-900/60">
+    <OpsLiveLogPanel :platform-filter="platformFilter" />
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 class="text-sm font-bold text-gray-900 dark:text-white">{{ t('admin.ops.systemLogs.title') }}</h3>

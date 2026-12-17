@@ -28,6 +28,25 @@ export default {
       loadingText: 'loading',
       ready: 'ready',
       autoRefreshRemaining: 'Remaining {seconds}s',
+      liveLogs: {
+        title: 'Live application logs',
+        scope: 'Current service instance · Subject to logging level and sampling · See system logs below for history',
+        stop: 'Stop',
+        start: 'Resume',
+        gap: 'Replay window expired or service instance changed. Some logs may be missing; check historical logs.',
+        empty: 'Waiting for matching application logs…',
+        follow: 'Follow latest logs',
+        count: 'Showing {count} / 1000 logs',
+        trimmed: 'Older entries removed from view',
+        download: 'Download logs',
+        states: {
+          stopped: 'Stopped',
+          connecting: 'Connecting',
+          live: 'Live',
+          reconnecting: 'Reconnecting',
+          error: 'Connection failed',
+        }
+      },
       systemLogs: {
         title: 'System Logs',
         description: 'Newest logs are shown first. Filter, search, and clean up by condition.',
