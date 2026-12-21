@@ -268,41 +268,46 @@ export default {
           '<div style="line-height: 1.7;"><p style="margin-bottom: 12px;">点击创建后，系统会生成完整的 API Key。</p><div style="padding: 8px 12px; background: #fee2e2; border-left: 3px solid #ef4444; border-radius: 4px; font-size: 13px; margin-bottom: 12px;"><b>⚠️ 重要提醒：</b><ul style="margin: 8px 0 0 16px;"><li>密钥只显示一次，请立即复制</li><li>丢失后需要重新生成</li><li>妥善保管，不要泄露给他人</li></ul></div><div style="padding: 8px 12px; background: #f0fdf4; border-left: 3px solid #10b981; border-radius: 4px; font-size: 13px; margin-bottom: 12px;"><b>🚀 下一步：</b><ul style="margin: 8px 0 0 16px;"><li>复制生成的 sk-xxx 密钥</li><li>在支持 OpenAI 接口的客户端中使用</li><li>开始体验 AI 服务！</li></ul></div><p style="margin-top: 12px; color: #10b981; font-weight: 600;">👉 点击"创建"按钮</p></div>'
       }
     },
-    // User tour steps
+    // 普通用户引导
     user: {
+      saveFailed: '引导状态保存失败，下次登录时可能再次显示。',
       welcome: {
-        title: '👋 欢迎使用 WaveNode',
-        description:
-          '<div style="line-height: 1.8;"><p style="margin-bottom: 16px;">您好！欢迎来到 WaveNode AI 服务平台。</p><p style="margin-bottom: 12px;"><b>🎯 快速开始：</b></p><ul style="margin-left: 20px; margin-bottom: 16px;"><li>🔑 创建 API 密钥</li><li>📋 复制密钥到您的应用</li><li>🚀 开始使用 AI 服务</li></ul><p style="color: #10b981; font-weight: 600;">只需 1 分钟，让我们开始吧 →</p></div>',
-        nextBtn: '开始 🚀',
+        title: '欢迎使用 WaveNode',
+        description: '跟随引导创建第一把 API 密钥，再把它连接到你的客户端。已有密钥可以跳过，随时从头像菜单重新开始。',
+        nextBtn: '开始引导',
         prevBtn: '跳过'
       },
       keyManage: {
-        title: '🔑 API 密钥管理',
-        description:
-          '<div style="line-height: 1.7;"><p style="margin-bottom: 12px;">在这里管理您的所有 API 访问密钥。</p><p style="padding: 8px 12px; background: #eff6ff; border-left: 3px solid #3b82f6; border-radius: 4px; font-size: 13px;"><b>📌 什么是 API 密钥？</b><br/>API 密钥是您访问 AI 服务的凭证，就像一把钥匙，让您的应用能够调用 AI 能力。</p><p style="margin-top: 12px; color: #10b981; font-weight: 600;">👉 点击进入密钥页面</p></div>'
+        title: '进入 API 密钥',
+        description: '点击「API 密钥」，查看和管理用于访问模型的密钥。'
       },
       createKey: {
-        title: '➕ 创建新密钥',
-        description:
-          '<div style="line-height: 1.7;"><p style="margin-bottom: 12px;">点击按钮创建您的第一个 API 密钥。</p><p style="padding: 8px 12px; background: #f0fdf4; border-left: 3px solid #10b981; border-radius: 4px; font-size: 13px;"><b>💡 提示：</b>创建后密钥只显示一次，请务必复制保存</p><p style="margin-top: 12px; color: #10b981; font-weight: 600;">👉 点击"创建密钥"</p></div>'
+        title: '创建第一把密钥',
+        description: '点击「创建密钥」。建议为不同的应用分别创建密钥，方便管理用量。'
       },
       keyName: {
-        title: '✏️ 密钥名称',
-        description:
-          '<div style="line-height: 1.7;"><p style="margin-bottom: 12px;">为密钥起一个便于识别的名称。</p><p style="padding: 8px 12px; background: #f0fdf4; border-left: 3px solid #10b981; border-radius: 4px; font-size: 13px;"><b>💡 示例：</b>"我的第一个密钥"、"测试用" 等</p></div>',
-        nextBtn: '下一步'
+        title: '填写密钥名称',
+        description: '输入一个容易识别的名称，例如「工作电脑」，然后点击下一步。'
+      },
+      keyProvider: {
+        title: '选择厂商',
+        description: '根据要使用的模型选择厂商。灰色选项表示没有可用分组，若全部不可选，请联系管理员。'
       },
       keyGroup: {
-        title: '🎯 选择分组',
-        description:
-          '<div style="line-height: 1.7;"><p style="margin-bottom: 12px;">选择管理员为您分配的服务分组。</p><p style="padding: 8px 12px; background: #eff6ff; border-left: 3px solid #3b82f6; border-radius: 4px; font-size: 13px;"><b>📌 分组说明：</b><br/>不同分组可能有不同的服务质量和计费标准，请根据需要选择。</p></div>',
-        nextBtn: '下一步'
+        title: '选择分组',
+        description: '选择支持目标模型的分组，留意对应的计费倍率。使用订阅时请选择对应的订阅分组。'
       },
       keySubmit: {
-        title: '🎉 完成创建',
-        description:
-          '<div style="line-height: 1.7;"><p style="margin-bottom: 12px;">点击确认创建您的 API 密钥。</p><div style="padding: 8px 12px; background: #fee2e2; border-left: 3px solid #ef4444; border-radius: 4px; font-size: 13px; margin-bottom: 12px;"><b>⚠️ 重要：</b><ul style="margin: 8px 0 0 16px;"><li>创建后请立即复制密钥（sk-xxx）</li><li>密钥只显示一次，丢失需重新生成</li></ul></div><p style="padding: 8px 12px; background: #f0fdf4; border-left: 3px solid #10b981; border-radius: 4px; font-size: 13px;"><b>🚀 如何使用：</b><br/>将密钥配置到支持 OpenAI 接口的任何客户端（如 ChatBox、OpenCat 等），即可开始使用！</p><p style="margin-top: 12px; color: #10b981; font-weight: 600;">👉 点击"创建"按钮</p></div>'
+        title: '确认创建',
+        description: '点击「创建」生成密钥。若出现提示，请检查名称和分组后重试。'
+      },
+      useKey: {
+        title: '配置客户端',
+        description: '点击新密钥旁的「使用密钥」，查看这个分组支持的客户端和配置方式。'
+      },
+      complete: {
+        title: '密钥已创建',
+        description: '选择客户端并按提示复制配置。发送一条测试消息后，可以在「使用记录」核对用量。请勿公开含密钥的截图。'
       }
     }
   },

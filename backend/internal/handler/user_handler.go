@@ -106,6 +106,35 @@ type userProfileSourceContext struct {
 	Source   string `json:"source,omitempty"`
 }
 
+// GetOnboarding 仅从登录上下文取得账号，客户端无需传用户 ID。
+func (h *UserHandler) GetOnboarding(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	pending, err := h.userService.OnboardingPending(c.Request.Context(), subject.UserID)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"pending": pending})
+}
+
+// DismissOnboarding 保存当前用户的完成或跳过操作。
+func (h *UserHandler) DismissOnboarding(c *gin.Context) {
+	subject, ok := middleware2.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	if err := h.userService.DismissOnboarding(c.Request.Context(), subject.UserID); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"pending": false})
+}
+
 // GetProfile handles getting user profile
 // GET /api/v1/users/me
 func (h *UserHandler) GetProfile(c *gin.Context) {

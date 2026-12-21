@@ -19,6 +19,16 @@ import type {
   PlatformQuotasResponse,
 } from '@/types'
 
+// 首次引导由账号状态决定，避免换设备后重复触发。
+export async function getOnboardingPending(): Promise<boolean> {
+  const { data } = await apiClient.get<{ pending: boolean }>('/user/onboarding')
+  return data.pending
+}
+
+export async function dismissOnboarding(): Promise<void> {
+  await apiClient.put('/user/onboarding/dismiss')
+}
+
 /**
  * Get current user profile
  * @returns User profile data

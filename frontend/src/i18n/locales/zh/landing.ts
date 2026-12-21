@@ -9,6 +9,7 @@ export default {
     viewDocs: '查看文档',
     docs: '文档',
     guides: '接入指南',
+    tutorial: '教程文档',
     selectLanguage: '选择语言',
     switchToLight: '切换到浅色模式',
     switchToDark: '切换到深色模式',

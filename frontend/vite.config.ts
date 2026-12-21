@@ -86,6 +86,16 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       vue(),
+      {
+        name: 'guide-directory-index',
+        configureServer(server) {
+          // 与后端静态资源服务一致，避免教程目录在开发环境被 SPA 首页接管。
+          server.middlewares.use((req, _res, next) => {
+            req.url = req.url?.replace(/^(\/guides\/(?:[a-z0-9-]+\/)?)(?=\?|$)/, '$1index.html')
+            next()
+          })
+        }
+      },
       checker({
         vueTsc: true
       }),

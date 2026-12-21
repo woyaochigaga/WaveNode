@@ -412,10 +412,22 @@
               <!-- Use Key Button -->
               <button
                 @click="openUseKeyModal(row)"
+                :data-tour="row.id === tourKeyId ? 'new-key-use' : undefined"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
               >
                 <Icon name="terminal" size="sm" />
                 <span class="text-xs">{{ t('keys.useKey') }}</span>
+              </button>
+              <!-- 导出当前密钥的画布渠道配置，不包含其他账户数据。 -->
+              <button
+                type="button"
+                data-test="export-infinite-canvas-key"
+                :title="t('keys.exportToInfiniteCanvas')"
+                @click="exportToInfiniteCanvas(row)"
+                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
+              >
+                <Icon name="download" size="sm" />
+                <span class="text-xs">{{ t('keys.exportToInfiniteCanvasShort') }}</span>
               </button>
               <!-- Import to CC Switch Button -->
               <button
@@ -563,6 +575,7 @@
             :searchable="true"
             :search-placeholder="t('keys.searchGroup')"
             data-tour="key-form-group"
+            :data-selected="formData.group_id !== null"
           >
             <template #selected="{ option }">
               <GroupBadge
@@ -1226,6 +1239,7 @@
 <script setup lang="ts">
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
+	import { saveAs } from 'file-saver'
 	import { useAppStore } from '@/stores/app'
 	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
@@ -1422,6 +1436,8 @@ const filterStatus = ref('')
 const filterGroupId = ref<string | number>('')
 
 const showCreateModal = ref(false)
+// 新建密钥可能不在列表首行，只高亮本次创建的那一行。
+const tourKeyId = ref<number | null>(null)
 const showEditModal = ref(false)
 const showDeleteDialog = ref(false)
 const showResetQuotaDialog = ref(false)
@@ -1962,7 +1978,7 @@ const handleSubmit = async () => {
       appStore.showSuccess(t('keys.keyUpdatedSuccess'))
     } else {
       const customKey = formData.value.use_custom_key ? formData.value.custom_key : undefined
-      await keysAPI.create(
+      const created = await keysAPI.create(
         formData.value.name,
         formData.value.group_id,
         customKey,
@@ -1975,6 +1991,7 @@ const handleSubmit = async () => {
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
       // Only advance tour if active, on submit step, and creation succeeded
       if (onboardingStore.isCurrentStep('[data-tour="key-form-submit"]')) {
+        tourKeyId.value = created.id
         onboardingStore.nextStep(500)
       }
     }
@@ -2111,6 +2128,25 @@ const importToCcswitch = (row: ApiKey) => {
 
   // For other platforms, execute directly
   executeCcsImport(row, platform === 'gemini' ? 'gemini' : 'claude')
+}
+
+/** 将 row 对应的 Key 导出为无限画布可识别的独立渠道文件。 */
+const exportToInfiniteCanvas = (row: ApiKey) => {
+  const baseUrl = publicSettings.value?.api_base_url || window.location.origin
+  const channel = {
+    app: 'sub2api',
+    target: 'infinite-canvas',
+    version: 1,
+    keyId: row.id,
+    name: row.name,
+    baseUrl,
+    apiKey: row.key,
+  }
+  saveAs(
+    new Blob([JSON.stringify(channel, null, 2)], { type: 'application/json;charset=utf-8' }),
+    `infinite-canvas-key-${row.id}.json`,
+  )
+  appStore.showSuccess(t('keys.exportedToInfiniteCanvas'))
 }
 
 const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {

@@ -49,6 +49,29 @@
               <span>{{ isAuthenticated ? t('home.goToDashboard') : t('home.getStarted') }}</span>
               <Icon name="arrowRight" size="md" :stroke-width="2" class="transition-transform duration-300 group-hover:translate-x-1" />
             </SpecularButton>
+            <a
+              href="/guides/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex h-[52px] items-center justify-center gap-2 rounded-[14px] border border-teal-700/35 px-5 font-semibold text-teal-800 transition-colors hover:bg-teal-50 focus-visible:outline-teal-500 dark:border-teal-200/35 dark:text-teal-100 dark:hover:bg-teal-300/10"
+            >
+              <Icon name="book" size="md" />
+              {{ t('home.tutorial') }}
+            </a>
+          </div>
+          <div class="mx-auto mt-5 max-w-sm text-left lg:mx-0">
+            <p class="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{{ endpointLabel }}</p>
+            <div class="flex items-center gap-3 rounded-xl border border-gray-900/15 bg-white/60 py-2.5 pl-4 pr-3 dark:border-white/15 dark:bg-white/5">
+              <code class="min-w-0 flex-1 select-all break-all text-sm font-semibold text-gray-900 dark:text-gray-100">{{ openAIEndpoint }}</code>
+              <button
+                type="button"
+                class="inline-flex min-h-8 min-w-20 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-gray-900/10 px-2 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-900/15 dark:bg-white/10 dark:text-gray-200 dark:hover:bg-white/20"
+                @click="copyToClipboard(openAIEndpoint)"
+              >
+                <Icon :name="copied ? 'check' : 'copy'" size="sm" />
+                {{ copied ? t('common.copied') : t('common.copy') }}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -199,6 +222,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useClipboard } from '@/composables/useClipboard'
+import { useAppStore } from '@/stores/app'
 import Icon from '@/components/icons/Icon.vue'
 import CircularGallery from '@/components/ui/CircularGallery.vue'
 import SpecularButton from '@/components/ui/SpecularButton.vue'
@@ -213,7 +238,20 @@ defineProps<{
   dashboardPath: string
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const appStore = useAppStore()
+const { copied, copyToClipboard } = useClipboard()
+const endpointLabel = computed(() => {
+  if (locale.value === 'en') return 'API endpoint (OpenAI compatible)'
+  return locale.value === 'zh-TW' ? '介面位址（與 OpenAI 相容）' : '接口地址（与 OpenAI 兼容）'
+})
+
+// 与密钥配置弹窗保持一致，站点配置可包含或省略末尾的 /v1。
+const openAIEndpoint = computed(() => {
+  const base = (appStore.apiBaseUrl?.trim() || window.location.origin).replace(/\/+$/, '')
+  return base.endsWith('/v1') ? base : `${base}/v1`
+})
+
 const landingBody = ref<HTMLElement | null>(null)
 const heroSection = ref<HTMLElement | null>(null)
 const interactionStyle = ref<Record<string, string>>({

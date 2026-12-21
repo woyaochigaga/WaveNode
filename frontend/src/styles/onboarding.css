@@ -26,6 +26,12 @@
   border-radius: 4px !important;
 }
 
+/* 分组菜单通过 Teleport 挂到 body，需要单独恢复高亮区域外的选项交互。 */
+.driver-active:has([data-tour="key-form-group"].driver-active-element) .select-dropdown-portal,
+.driver-active:has([data-tour="key-form-group"].driver-active-element) .select-dropdown-portal * {
+  pointer-events: auto;
+}
+
 /* 2. Popover Container */
 .driver-popover.theme-tour-popover {
   position: fixed !important;
@@ -79,7 +85,7 @@
   border: none !important;
   z-index: 20 !important;
   border-radius: 4px !important;
-  display: flex !important;
+  display: flex;
   align-items: center !important;
   justify-content: center !important;
 }
@@ -180,8 +186,12 @@
 }
 
 /* Nav Buttons */
+.theme-tour-popover button[hidden] {
+  display: none !important;
+}
+
 .theme-tour-popover button {
-  display: inline-flex !important;
+  display: inline-flex;
   align-items: center !important;
   justify-content: center !important;
   padding: 8px 16px !important;

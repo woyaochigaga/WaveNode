@@ -42,6 +42,22 @@ func newUserRepositoryWithSQL(client *dbent.Client, sqlq sqlExecutor) *userRepos
 	return &userRepository{client: client, sql: sqlq}
 }
 
+// OnboardingPending 只对有效的普通账号开放，管理员继续使用独立的配置引导。
+func (r *userRepository) OnboardingPending(ctx context.Context, userID int64) (bool, error) {
+	var pending bool
+	err := scanSingleRow(ctx, r.sql,
+		"SELECT onboarding_pending AND role = 'user' FROM users WHERE id = $1 AND deleted_at IS NULL",
+		[]any{userID}, &pending)
+	return pending, err
+}
+
+// DismissOnboarding 允许多端重复提交，跳过和完成都不再自动展示。
+func (r *userRepository) DismissOnboarding(ctx context.Context, userID int64) error {
+	_, err := r.sql.ExecContext(ctx,
+		"UPDATE users SET onboarding_pending = FALSE WHERE id = $1 AND role = 'user' AND deleted_at IS NULL AND onboarding_pending", userID)
+	return err
+}
+
 func (r *userRepository) Create(ctx context.Context, userIn *service.User) error {
 	return r.create(ctx, userIn, false, "")
 }

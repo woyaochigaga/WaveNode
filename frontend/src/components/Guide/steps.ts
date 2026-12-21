@@ -246,64 +246,25 @@ export const getAdminSteps = (t: (key: string) => string, isSimpleMode = false):
 /**
  * 普通用户引导流程
  */
-export const getUserSteps = (t: (key: string) => string): DriveStep[] => [
-  {
+export const getUserSteps = (t: (key: string) => string): DriveStep[] => {
+  // 点击操作由实际页面推进，表单填写由用户确认后进入下一步。
+  const step = (name: string, target?: string, interactive = false): DriveStep => ({
+    element: target ? `[data-tour="${target}"]` : undefined,
     popover: {
-      title: t('onboarding.user.welcome.title'),
-      description: t('onboarding.user.welcome.description'),
-      align: 'center',
-      nextBtnText: t('onboarding.user.welcome.nextBtn'),
-      prevBtnText: t('onboarding.user.welcome.prevBtn')
+      title: t(`onboarding.user.${name}.title`),
+      description: t(`onboarding.user.${name}.description`),
+      showButtons: interactive ? ['close'] : ['next', 'close']
     }
-  },
-  {
-    element: '[data-tour="sidebar-my-keys"]',
-    popover: {
-      title: t('onboarding.user.keyManage.title'),
-      description: t('onboarding.user.keyManage.description'),
-      side: 'right',
-      align: 'center',
-      showButtons: ['close']
-    }
-  },
-  {
-    element: '[data-tour="keys-create-btn"]',
-    popover: {
-      title: t('onboarding.user.createKey.title'),
-      description: t('onboarding.user.createKey.description'),
-      side: 'bottom',
-      align: 'end',
-      showButtons: ['close']
-    }
-  },
-  {
-    element: '[data-tour="key-form-name"]',
-    popover: {
-      title: t('onboarding.user.keyName.title'),
-      description: t('onboarding.user.keyName.description'),
-      side: 'right',
-      align: 'start',
-      showButtons: ['next', 'previous']
-    }
-  },
-  {
-    element: '[data-tour="key-form-group"]',
-    popover: {
-      title: t('onboarding.user.keyGroup.title'),
-      description: t('onboarding.user.keyGroup.description'),
-      side: 'right',
-      align: 'start',
-      showButtons: ['next', 'previous']
-    }
-  },
-  {
-    element: '[data-tour="key-form-submit"]',
-    popover: {
-      title: t('onboarding.user.keySubmit.title'),
-      description: t('onboarding.user.keySubmit.description'),
-      side: 'left',
-      align: 'center',
-      showButtons: ['close']
-    }
-  }
-]
+  })
+  return [
+    step('welcome'),
+    step('keyManage', 'sidebar-my-keys', true),
+    step('createKey', 'keys-create-btn', true),
+    step('keyName', 'key-form-name'),
+    step('keyProvider', 'key-form-provider'),
+    step('keyGroup', 'key-form-group'),
+    step('keySubmit', 'key-form-submit', true),
+    step('useKey', 'new-key-use', true),
+    step('complete')
+  ]
+}

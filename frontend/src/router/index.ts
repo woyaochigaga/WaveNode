@@ -72,6 +72,12 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/canvas-connect',
+    name: 'CanvasConnect',
+    component: () => import('@/views/auth/CanvasConnectView.vue'),
+    meta: { requiresAuth: true, title: '连接无限画布' }
+  },
+  {
     path: '/auth/callback',
     name: 'OAuthCallback',
     alias: '/auth/oauth/callback',

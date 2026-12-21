@@ -6,19 +6,62 @@
     <meta name="description" content="WaveNode 开发者指南：从 API Key、模型列表到 OpenAI 兼容接口调用，以及 HTTP 429 错误的排查步骤。" />
     <link rel="canonical" href="https://api.wavenode.org/guides/" />
     <link rel="stylesheet" href="/guides/guide.css" />
-    <title>开发者接入指南 | WaveNode</title>
+    <title>教程文档 · 快速开始与客户端接入 | WaveNode API</title>
     <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"WaveNode 开发者接入指南","url":"https://api.wavenode.org/guides/","description":"API Key、模型列表、OpenAI 兼容接口与错误排查指南。","publisher":{"@type":"Organization","name":"WaveNode"}}</script>
   </head>
   <body>
-    <header><a class="brand" href="/home">WaveNode</a><nav aria-label="主导航"><a href="/model-plaza">模型广场</a><a href="/register">注册</a></nav></header>
-    <main>
-      <h1>从第一把 API Key 开始</h1>
-      <p class="intro">按实际调用顺序了解 WaveNode：创建密钥、查看可用模型、发起 OpenAI 兼容请求。遇到限流问题时，再根据响应信息定位原因。</p>
-      <a class="start-link" href="/guides/openai-compatible-api/">阅读 API 接入教程 →</a>
-      <section class="article-list" aria-label="教程列表">
-        <article><h2><a href="/guides/openai-compatible-api/">如何接入 OpenAI 兼容 API</a></h2><p>从创建密钥到验证 <code>/v1/models</code> 和 <code>/v1/chat/completions</code>，附可替换的请求示例。</p></article>
-        <article><h2><a href="/guides/api-error-429/">API 返回 429，应该检查什么？</a></h2><p>区分速率限制与额度问题，检查模型、密钥、并发和重试策略。</p></article>
-      </section>
+    <header>
+      <a class="brand" href="/home"><img src="/wave-logo.svg" width="32" height="32" alt="" />WaveNode API</a>
+      <nav aria-label="主导航"><a href="/model-plaza">模型广场</a><a href="/dashboard">控制台 ↗</a></nav>
+    </header>
+    <main class="manual">
+      <nav aria-label="教程目录">
+        <strong>教程文档</strong>
+        <a href="#start">快速开始</a>
+        <a href="#key">创建 API 密钥</a>
+        <a href="#clients">客户端接入</a>
+        <a href="#verify">验证与计费</a>
+        <a href="#help">常见问题</a>
+        <strong>开发者指南</strong>
+        <a href="/guides/openai-compatible-api/">OpenAI 兼容接口 ↗</a>
+        <a href="/guides/api-error-429/">HTTP 429 排查 ↗</a>
+      </nav>
+      <article>
+        <h1 id="start">首次接入 WaveNode API</h1>
+        <p class="intro">用一把 API 密钥连接你的客户端，发送第一条消息，再到控制台核对用量。已有密钥可以直接看<a href="#clients">客户端接入</a>。</p>
+        <h2>01　登录并检查可用额度</h2>
+        <p><a href="/register">注册账号</a>，按页面提示完成验证。已有账号请直接<a href="/login">登录</a>。在<a href="/dashboard">控制台</a>查看余额，使用订阅的用户还要确认订阅在有效期内、额度足够。</p>
+        <p>按量计费的用户如果余额不足，可从<a href="/purchase">购买页面</a>查看可用充值方式。若站点未开放购买，请联系站点管理员。</p>
+        <h2 id="key">02　创建 API 密钥</h2>
+        <ol>
+          <li>进入<a href="/keys">API 密钥</a>，点击「创建密钥」。用用途命名，例如「工作电脑 Codex」，方便以后单独停用。</li>
+          <li>根据目标模型选择厂商。例如使用 GPT 模型时选择 OpenAI。灰色选项表示当前没有该厂商的可用分组。</li>
+          <li>选择分组。先确认支持的模型和计费倍率，使用订阅时选择对应的订阅分组。可以在<a href="/model-plaza">模型广场</a>查找目标模型。</li>
+          <li>确认创建后，在新密钥所在行点击「使用密钥」。配置弹窗会按分组列出可用的客户端和连接地址。</li>
+        </ol>
+        <p class="note">密钥和含密钥的配置文件都要保密。分享截图前遮住完整密钥。如果密钥泄露，请停用旧密钥并在客户端更换。</p>
+        <h2 id="clients">03　配置客户端</h2>
+        <p>打开「使用密钥」，按下表选一种方式。先备份已有配置，合并需要的字段，保留其他服务的设置。</p>
+        <dl>
+          <dt>Claude Code / Gemini CLI</dt>
+          <dd>选择对应客户端，再选择 macOS / Linux、Windows CMD 或 PowerShell。复制弹窗生成的环境变量命令，在本机终端执行，然后在同一窗口启动客户端。</dd>
+          <dt>Codex</dt>
+          <dd>选择 Codex 和操作系统，按弹窗显示的文件路径更新配置与认证信息。确认模型 ID 在当前分组中可用，保存后重新启动 Codex。</dd>
+          <dt>OpenCode</dt>
+          <dd>切换到 OpenCode，把生成的服务商配置合并到弹窗指定的配置文件。重新打开客户端，选中刚配置的服务商和模型。</dd>
+          <dt>Cherry Studio 等支持 OpenAI 兼容接口的客户端</dt>
+          <dd>选择 OpenAI 兼容服务，分别填写密钥、基础地址和模型 ID。基础地址通常以 <code>/v1</code> 结尾。如果客户端自动补全该路径，请避免重复填写。</dd>
+        </dl>
+        <p>直接编写代码？查看<a href="/guides/openai-compatible-api/">可复制的 curl 示例</a>，先查询模型列表，再发送聊天请求。</p>
+        <h2 id="verify">04　验证与计费</h2>
+        <p>选择一个可用模型，发送「请只回复 OK」。收到回复后，在<a href="/usage">使用记录</a>中按时间和密钥核对本次请求的模型、用量和费用。测试请求也可能产生费用，实际扣费以记录为准。</p>
+        <h2 id="help">常见问题</h2>
+        <details><summary>没有可选分组或找不到客户端</summary><p>切换到与模型匹配的厂商，确认订阅是否生效。若仍无可用分组，请联系管理员确认访问权限。客户端选项随分组变化。</p></details>
+        <details><summary>提示密钥无效或权限不足</summary><p>检查密钥是否启用、过期或有 IP 限制，重新复制到客户端，去掉多余的空格。确认请求地址与该密钥的分组匹配。</p></details>
+        <details><summary>找不到模型或请求地址返回 404</summary><p>核对模型 ID 和接口路径，检查是否重复拼接了 <code>/v1</code>。使用 OpenAI 兼容接口时，可按<a href="/guides/openai-compatible-api/">接入示例</a>查询可用模型。</p></details>
+        <details><summary>余额不足或请求返回 429</summary><p>检查账户余额、订阅和密钥配额。如果短时间内请求过多，先暂停重试，按<a href="/guides/api-error-429/">限流指南</a>逐项排查。</p></details>
+        <a class="start-link" href="/keys">前往 API 密钥 →</a>
+      </article>
     </main>
     <footer><a href="/home">返回 WaveNode 首页</a></footer>
   </body>

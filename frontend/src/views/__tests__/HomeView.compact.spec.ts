@@ -8,6 +8,7 @@ const { appStore, authStore } = vi.hoisted(() => ({
     cachedPublicSettings: {} as Record<string, unknown>,
     siteName: 'Fallback site',
     siteLogo: '',
+    apiBaseUrl: '',
     docUrl: '',
     publicSettingsLoaded: true,
     fetchPublicSettings: vi.fn(),
@@ -33,7 +34,7 @@ vi.mock('vue-i18n', async (importOriginal) => {
   const actual = await importOriginal<typeof import('vue-i18n')>()
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
+    useI18n: () => ({ t: (key: string) => key, locale: { value: 'zh' } }),
   }
 })
 
@@ -73,6 +74,7 @@ describe('HomeView compact mode', () => {
     authStore.user = null
     authStore.checkAuth.mockClear()
     appStore.fetchPublicSettings.mockClear()
+    appStore.apiBaseUrl = ''
     localStorage.clear()
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList)
   })
@@ -109,6 +111,15 @@ describe('HomeView compact mode', () => {
 
     expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(false)
     expect(wrapper.find('.terminal-container').exists()).toBe(true)
+  })
+
+  it.each([
+    ['', `${window.location.origin}/v1`],
+    ['https://gateway.example.com/', 'https://gateway.example.com/v1'],
+    ['https://gateway.example.com/api/v1/', 'https://gateway.example.com/api/v1'],
+  ])('shows the OpenAI endpoint for base URL "%s"', (baseUrl, expected) => {
+    appStore.apiBaseUrl = baseUrl
+    expect(mountHome().get('code.select-all').text()).toBe(expected)
   })
 
   it('links unauthenticated visitors to login', () => {

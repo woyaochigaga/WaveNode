@@ -331,6 +331,28 @@ func (s *UserService) GetProfile(ctx context.Context, userID int64) (*User, erro
 	return user, nil
 }
 
+// 引导状态独立于用户资料，避免资料更新或登录刷新覆盖已完成的状态。
+type onboardingRepository interface {
+	OnboardingPending(ctx context.Context, userID int64) (bool, error)
+	DismissOnboarding(ctx context.Context, userID int64) error
+}
+
+func (s *UserService) OnboardingPending(ctx context.Context, userID int64) (bool, error) {
+	repo, ok := s.userRepo.(onboardingRepository)
+	if !ok {
+		return false, fmt.Errorf("onboarding repository unavailable")
+	}
+	return repo.OnboardingPending(ctx, userID)
+}
+
+func (s *UserService) DismissOnboarding(ctx context.Context, userID int64) error {
+	repo, ok := s.userRepo.(onboardingRepository)
+	if !ok {
+		return fmt.Errorf("onboarding repository unavailable")
+	}
+	return repo.DismissOnboarding(ctx, userID)
+}
+
 func (s *UserService) GetProfileIdentitySummaries(ctx context.Context, userID int64, user *User) (UserIdentitySummarySet, error) {
 	if user == nil {
 		var err error

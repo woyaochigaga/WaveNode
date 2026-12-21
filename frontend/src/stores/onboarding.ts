@@ -18,6 +18,8 @@ export const useOnboardingStore = defineStore('onboarding', () => {
 
   // 全局 driver 实例，跨组件保持
   const driverInstance = shallowRef<Driver | null>(null)
+  // 控制台切页会重新挂载布局，同一账号在当前会话只检查一次。
+  const checkedUserId = ref<number | null>(null)
 
   function setReplayCallback(callback: VoidCallback | null): void {
     replayCallback.value = callback
@@ -75,6 +77,7 @@ export const useOnboardingStore = defineStore('onboarding', () => {
   }
 
   return {
+    checkedUserId,
     setReplayCallback,
     setControlMethods,
     clearControlMethods,

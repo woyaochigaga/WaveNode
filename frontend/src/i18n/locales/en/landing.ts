@@ -9,6 +9,7 @@ export default {
     viewDocs: 'View Documentation',
     docs: 'Docs',
     guides: 'Integration guides',
+    tutorial: 'Tutorials',
     selectLanguage: 'Select language',
     switchToLight: 'Switch to Light Mode',
     switchToDark: 'Switch to Dark Mode',

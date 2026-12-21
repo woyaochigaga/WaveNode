@@ -3,6 +3,8 @@ import { driver, type Driver, type DriveStep } from 'driver.js'
 import 'driver.js/dist/driver.css'
 import { useAuthStore as useUserStore } from '@/stores/auth'
 import { useOnboardingStore } from '@/stores/onboarding'
+import { useAppStore } from '@/stores/app'
+import { dismissOnboarding, getOnboardingPending } from '@/api/user'
 import { useI18n } from 'vue-i18n'
 import { getAdminSteps, getUserSteps } from '@/components/Guide/steps'
 
@@ -15,6 +17,8 @@ export function useOnboardingTour(options: OnboardingOptions) {
   const { t } = useI18n()
   const userStore = useUserStore()
   const onboardingStore = useOnboardingStore()
+  const appStore = useAppStore()
+  let unmounted = false
   const storageVersion = 'v4_interactive' // Bump version for new tour type
 
   // Timing constants for better maintainability
@@ -69,6 +73,10 @@ export function useOnboardingTour(options: OnboardingOptions) {
   }
 
   const markAsSeen = () => {
+    if (!userStore.isAdmin) {
+      void dismissOnboarding().catch(() => appStore.showError(t('onboarding.user.saveFailed')))
+      return
+    }
     localStorage.setItem(getStorageKey(), 'true')
   }
 
@@ -113,9 +121,13 @@ export function useOnboardingTour(options: OnboardingOptions) {
     // 创建新的 driver 实例并存储到 store
     driverInstance = driver({
       showProgress: true,
+      progressText: isAdmin ? '{{current}} of {{total}}' : '{{current}} / {{total}}',
       steps,
       animate: true,
-      allowClose: false, // 禁止点击遮罩关闭
+      allowClose: !isAdmin,
+      // 用户仅通过显式操作推进，避免方向键跳过表单或重复提交。
+      allowKeyboardControl: isAdmin,
+      overlayClickBehavior: () => {},
       stagePadding: 4,
       popoverClass: 'theme-tour-popover',
       nextBtnText: t('common.next'),
@@ -123,7 +135,18 @@ export function useOnboardingTour(options: OnboardingOptions) {
       doneBtnText: t('common.confirm'),
 
       // 导航处理
-      onNextClick: async (_el, _step, { config, state }) => {
+      onNextClick: async (element, _step, { config, state }) => {
+        // 进入提交步骤后其他控件会被遮罩锁定，先在当前步骤校验必填项。
+        if (!isAdmin && element instanceof HTMLInputElement && !element.reportValidity()) return
+        if (!isAdmin && element instanceof HTMLElement && element.dataset.selected === 'false') {
+          appStore.showError(t('keys.groupRequired'))
+          element.querySelector('button')?.focus()
+          return
+        }
+        if (!isAdmin && state.activeIndex === 0 && window.innerWidth < 1024) {
+          appStore.setMobileOpen(true)
+          await nextTick()
+        }
         // 如果是最后一步，点击则是"完成"
         if (state.activeIndex === (config.steps?.length ?? 0) - 1) {
           markAsSeen()
@@ -160,7 +183,26 @@ export function useOnboardingTour(options: OnboardingOptions) {
       },
 
       // 渲染时重组 Footer 布局
-      onPopoverRender: (popover, { config, state }) => {
+      onPopoverRender: (popover, { config, state, driver: activeTour }) => {
+        if (!isAdmin) {
+          // 首尾步骤都能直接查阅文档，不打断当前操作。
+          if (activeTour.isFirstStep() || activeTour.isLastStep()) {
+            const link = document.createElement('a')
+            link.href = '/guides/'
+            link.target = '_blank'
+            link.rel = 'noopener noreferrer'
+            link.className = 'mt-3 block text-teal-700 underline dark:text-teal-300'
+            link.textContent = t('home.tutorial')
+            popover.description.appendChild(link)
+          }
+          if (activeTour.isFirstStep()) {
+            popover.nextButton.textContent = t('onboarding.user.welcome.nextBtn')
+            popover.closeButton.textContent = t('onboarding.user.welcome.prevBtn')
+            popover.closeButton.style.setProperty('width', 'auto', 'important')
+          }
+          popover.previousButton.hidden = true
+          return
+        }
         // Class name constants for easier maintenance
         const CLASS_REORGANIZED = 'reorganized'
         const CLASS_FOOTER_LEFT = 'footer-left'
@@ -286,6 +328,8 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
         if (isInteractiveStep(step) && element) {
           const htmlElement = element as HTMLElement
+          // 侧栏已有跳转回调，不重复绑定点击推进。
+          if (!isAdmin && htmlElement.dataset.tour === 'sidebar-my-keys') return
 
           // Check if this is a submit button - if so, don't bind auto-advance listeners
           // Let business code (e.g., handleCreateGroup) manually call nextStep after success
@@ -423,6 +467,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
         return
       }
 
+      if (!isAdmin) return
       if (e.key === 'ArrowRight') {
         const target = e.target as HTMLElement
         // 允许在输入框中使用方向键
@@ -503,10 +548,23 @@ export function useOnboardingTour(options: OnboardingOptions) {
 
   const nextStep = async (delay = 300) => {
     if (!driverInstance?.isActive()) return
+    const current = driverInstance
+    const index = current.getActiveIndex() ?? 0
     if (delay > 0) {
       await new Promise(resolve => setTimeout(resolve, delay))
     }
-    driverInstance.moveNext()
+    // 等待懒加载页面或新密钥列表渲染，筛选条件隐藏新行时直接显示完成提示。
+    const target = current.getConfig().steps?.[index + 1]?.element
+    if (!userStore.isAdmin && typeof target === 'string') {
+      const found = await ensureElement(target, TIMING.ELEMENT_TIMEOUT_MS)
+      if (!current.isActive() || current.getActiveIndex() !== index) return
+      if (!found) {
+        if (target === '[data-tour="new-key-use"]') current.moveTo(index + 2)
+        else current.destroy()
+        return
+      }
+    }
+    if (current.isActive() && current.getActiveIndex() === index) current.moveNext()
   }
 
   const isCurrentStep = (elementSelector: string): boolean => {
@@ -516,7 +574,7 @@ export function useOnboardingTour(options: OnboardingOptions) {
   }
 
   const replayTour = () => {
-    clearSeen()
+    if (userStore.isAdmin) clearSeen()
     void startTour()
   }
 
@@ -536,19 +594,34 @@ export function useOnboardingTour(options: OnboardingOptions) {
       return
     }
 
-    // 只在管理员+标准模式下自动启动
-    const isAdmin = userStore.user?.role === 'admin'
-    if (!isAdmin) {
+    const user = userStore.user
+    if (!options.autoStart || !user) return
+    if (user.role === 'user') {
+      if (onboardingStore.checkedUserId === user.id) return
+      try {
+        const pending = await getOnboardingPending()
+        if (unmounted || userStore.user?.id !== user.id || onboardingStore.isDriverActive()) return
+        if (!pending) {
+          onboardingStore.checkedUserId = user.id
+          return
+        }
+      } catch {
+        // 引导服务不可用时不影响正常登录和控制台操作。
+        return
+      }
+    } else if (hasSeen()) {
       return
     }
 
-    if (!options.autoStart || hasSeen()) return
     autoStartTimer = setTimeout(() => {
+      if (userStore.user?.id !== user.id || onboardingStore.isDriverActive()) return
+      if (user.role === 'user') onboardingStore.checkedUserId = user.id
       void startTour()
     }, TIMING.AUTO_START_DELAY_MS)
   })
 
   onUnmounted(() => {
+    unmounted = true
     if (autoStartTimer) {
       clearTimeout(autoStartTimer)
       autoStartTimer = null
