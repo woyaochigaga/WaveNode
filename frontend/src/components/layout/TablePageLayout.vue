@@ -1,5 +1,5 @@
 <template>
-  <div class="table-page-layout" :class="{ 'mobile-mode': isMobile }">
+  <div class="table-page-layout">
     <!-- 固定区域：操作按钮 -->
     <div v-if="$slots.actions" class="layout-section-fixed">
       <slot name="actions" />
@@ -24,43 +24,24 @@
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
-
-const isMobile = ref(false)
-
-const checkMobile = () => {
-  isMobile.value = window.innerWidth < 1024
-}
-
-onMounted(() => {
-  checkMobile()
-  window.addEventListener('resize', checkMobile)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('resize', checkMobile)
-})
-</script>
-
 <style scoped>
-/* 桌面端：Flexbox 布局 */
 .table-page-layout {
-  @apply flex flex-col gap-6;
-  height: calc(100vh - 64px - 4rem); /* 减去 header + lg:p-8 的上下padding */
+  @apply flex min-w-0 flex-col gap-4;
+  /* 扣除与布局共享的栏高和边距，让分页与筛选保留自然高度。 */
+  height: calc(100vh - var(--wn-topbar) - 2 * var(--wn-inset));
+  height: calc(100dvh - var(--wn-topbar) - 2 * var(--wn-inset));
 }
 
 .layout-section-fixed {
-  @apply flex-shrink-0;
+  @apply min-w-0 shrink-0;
 }
 
 .layout-section-scrollable {
-  @apply flex-1 min-h-0 flex flex-col;
+  @apply flex min-h-48 min-w-0 flex-1 flex-col;
 }
 
-/* 表格滚动容器 - 增强版表体滚动方案 */
 .table-scroll-container {
-  @apply flex flex-col overflow-hidden h-full bg-white dark:bg-dark-800 rounded-2xl border border-gray-200 dark:border-dark-700 shadow-sm;
+  @apply flex min-h-0 flex-1 flex-col overflow-hidden;
 }
 
 .table-scroll-container :deep(.table-wrapper) {
@@ -75,34 +56,22 @@ onUnmounted(() => {
   display: table; /* 使用标准 table 布局以支持 sticky 列 */
 }
 
-.table-scroll-container :deep(thead) {
-  @apply bg-gray-50/80 dark:bg-dark-800/80 backdrop-blur-sm;
-}
+/* 手机沿页面滚动，仍保留内层 .table-wrapper 处理宽表横向滚动。 */
+@media (max-width: 1023px) {
+  .table-page-layout {
+    @apply h-auto;
+  }
 
-.table-scroll-container :deep(tbody) {
-  /* 保持默认 table-row-group 显示，不使用 block */
-}
+  .table-scroll-container {
+    @apply h-auto flex-none overflow-visible border-none bg-transparent;
+  }
 
-.table-scroll-container :deep(th) {
-  @apply px-5 py-4 text-left text-sm font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
-}
+  .layout-section-scrollable {
+    @apply min-h-fit flex-none;
+  }
 
-.table-scroll-container :deep(td) {
-  @apply px-5 py-4 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
-}
-
-/* 移动端：恢复正常滚动 */
-.table-page-layout.mobile-mode .table-scroll-container {
-  @apply h-auto overflow-visible border-none shadow-none bg-transparent;
-}
-
-.table-page-layout.mobile-mode .layout-section-scrollable {
-  @apply flex-none min-h-fit;
-}
-
-.table-page-layout.mobile-mode .table-scroll-container :deep(table) {
-  @apply flex-none;
-  display: table;
-  min-width: 100%;
+  .table-scroll-container :deep(table) {
+    min-width: 100%;
+  }
 }
 </style>

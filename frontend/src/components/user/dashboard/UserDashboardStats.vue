@@ -1,46 +1,31 @@
 <template>
-  <div class="space-y-8">
+  <div class="min-w-0 space-y-4">
     <section aria-labelledby="user-primary-metrics">
-      <div class="stats-heading">
-        <div>
-          <p class="stats-eyebrow">{{ t('dashboard.todayOverview') }}</p>
-          <h2 id="user-primary-metrics">{{ t('dashboard.accountOverview') }}</h2>
-        </div>
-        <p>{{ t('dashboard.accountOverviewDesc') }}</p>
-      </div>
-
+      <h2 id="user-primary-metrics" class="sr-only">{{ t('dashboard.accountOverview') }}</h2>
       <div
-        class="dashboard-metrics-grid grid grid-cols-1 sm:grid-cols-2"
-        :class="isSimple ? 'xl:grid-cols-3' : 'xl:grid-cols-4'"
+        class="dashboard-metrics-grid grid grid-cols-2"
+        :class="isSimple ? 'sm:grid-cols-3 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1' : 'md:grid-cols-4'"
       >
         <DashboardMetricCard
           v-if="!isSimple"
           :label="t('dashboard.balance')"
-          icon="dollar"
-          tone="teal"
           :help="t('dashboard.balanceHelp')"
           featured
         >
-          <template #value>${{ formatBalance(balance) }}</template>
+          <template #value>{{ t('payment.pointsAmount', { amount: formatPoints(balance) }) }}</template>
           {{ t('dashboard.availableToSpend') }}
         </DashboardMetricCard>
 
         <DashboardMetricCard
           :label="t('dashboard.todayRequests')"
           :value="formatNumber(stats.today_requests || 0)"
-          icon="chart"
-          tone="slate"
           :help="t('dashboard.todayRequestsHelp')"
-          featured
         >
           {{ t('dashboard.allTime') }} {{ formatNumber(stats.total_requests || 0) }}
         </DashboardMetricCard>
 
         <DashboardMetricCard
           :label="t('dashboard.todayActualCost')"
-          icon="dollar"
-          tone="amber"
-          featured
         >
           <template #value>${{ formatCost(stats.today_actual_cost || 0) }}</template>
           <template #help>
@@ -48,16 +33,13 @@
             <p class="mt-1 text-gray-200">{{ t('dashboard.actualCostHelp') }}</p>
             <p class="mt-1 text-gray-200">{{ t('dashboard.standardCostHelp') }}</p>
           </template>
-          <span class="metric-accent">{{ t('dashboard.allTime') }} ${{ formatCost(stats.total_actual_cost || 0) }}</span>
+          <span class="font-medium">{{ t('dashboard.allTime') }} ${{ formatCost(stats.total_actual_cost || 0) }}</span>
           <span class="metric-divider">/</span>
           <span>{{ t('dashboard.standard') }} ${{ formatCost(stats.today_cost || 0) }}</span>
         </DashboardMetricCard>
 
         <DashboardMetricCard
           :label="t('dashboard.performance')"
-          icon="bolt"
-          tone="teal"
-          featured
         >
           <template #value>
             <span>{{ formatTokens(stats.rpm || 0) }}</span>
@@ -70,36 +52,25 @@
             <p class="mt-1 text-gray-200">{{ t('dashboard.tpmHelp') }}</p>
             <p class="mt-2 text-primary-200">{{ t('dashboard.performanceWindowHelp') }}</p>
           </template>
-          <span class="metric-accent metric-accent--violet">{{ formatTokens(stats.tpm || 0) }} TPM</span>
+          <span class="font-medium">{{ formatTokens(stats.tpm || 0) }} TPM</span>
         </DashboardMetricCard>
       </div>
     </section>
 
     <section aria-labelledby="user-usage-details">
-      <div class="stats-heading">
-        <div>
-          <p class="stats-eyebrow">{{ t('dashboard.usageDetails') }}</p>
-          <h2 id="user-usage-details">{{ t('dashboard.resourceUsage') }}</h2>
-        </div>
-        <p>{{ t('dashboard.resourceUsageDesc') }}</p>
-      </div>
-
-      <div class="dashboard-metrics-grid dashboard-metrics-grid--compact grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+      <h2 id="user-usage-details" class="sr-only">{{ t('dashboard.resourceUsage') }}</h2>
+      <div class="dashboard-metrics-grid dashboard-metrics-grid--compact grid grid-cols-2 md:grid-cols-4">
         <DashboardMetricCard
           :label="t('dashboard.apiKeys')"
           :value="formatNumber(stats.total_api_keys || 0)"
-          icon="key"
-          tone="slate"
           :help="t('dashboard.apiKeysHelp')"
         >
-          <span class="metric-accent">{{ stats.active_api_keys || 0 }} {{ t('common.active') }}</span>
+          <span class="font-medium">{{ stats.active_api_keys || 0 }} {{ t('common.active') }}</span>
         </DashboardMetricCard>
 
         <DashboardMetricCard
           :label="t('dashboard.todayTokens')"
           :value="formatTokens(stats.today_tokens || 0)"
-          icon="cube"
-          tone="slate"
           :help="t('dashboard.tokensHelp')"
         >
           {{ t('dashboard.input') }} {{ formatTokens(stats.today_input_tokens || 0) }}
@@ -110,8 +81,6 @@
         <DashboardMetricCard
           :label="t('dashboard.totalTokens')"
           :value="formatTokens(stats.total_tokens || 0)"
-          icon="database"
-          tone="slate"
           :help="t('dashboard.totalTokensHelp')"
         >
           {{ t('dashboard.cache') }}
@@ -121,8 +90,6 @@
         <DashboardMetricCard
           :label="t('dashboard.avgResponse')"
           :value="formatDuration(stats.average_duration_ms || 0)"
-          icon="clock"
-          tone="slate"
           :help="t('dashboard.avgResponseHelp')"
         >
           {{ t('dashboard.averageTime') }}
@@ -130,77 +97,58 @@
       </div>
     </section>
 
-    <section
-      v-if="!isSimple && platformCards.length > 0"
-      class="platform-section"
-      aria-labelledby="platform-breakdown"
-    >
-      <div class="stats-heading mb-5">
-        <div>
-          <p class="stats-eyebrow">{{ t('dashboard.platformUsage') }}</p>
-          <h2 id="platform-breakdown">{{ t('dashboard.platformBreakdown') }}</h2>
-        </div>
-        <p>{{ t('dashboard.platformBreakdownDesc') }}</p>
-        <span class="platform-count">{{ t('dashboard.platformCount', { count: platformCount }) }}</span>
-      </div>
+    <section v-if="!isSimple && platformCards.length" aria-labelledby="platform-breakdown">
+      <header class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="platform-breakdown" class="text-base font-semibold">{{ t('dashboard.platformBreakdown') }}</h2>
+        <span class="text-xs text-gray-500 dark:text-dark-300">{{ t('dashboard.platformCount', { count: platformCount }) }}</span>
+      </header>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <!-- 平台按行对齐，只有配置了额度的平台才占用进度条区域。 -->
+      <div class="card divide-y divide-gray-200 tabular-nums dark:divide-dark-700">
         <article
           v-for="item in platformCards"
           :key="item.platform"
           data-testid="platform-card"
           :data-platform="item.platform"
-          class="platform-card"
-          :class="{ 'platform-card--other': item.isOther }"
+          class="min-w-0 px-4 py-3"
         >
-          <div class="flex items-start justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-3">
-              <span class="platform-mark">{{ platformInitial(item) }}</span>
-              <div class="min-w-0">
-                <h3 class="truncate text-sm font-semibold text-gray-950 dark:text-white">
-                  {{ item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }}
-                </h3>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-300">{{ t('dashboard.totalActualCost') }}</p>
-              </div>
-            </div>
-            <span
-              v-if="hasAnyLimit(item.quota) && !item.isOther"
-              class="quota-state"
-              :class="`quota-state--${quotaRisk(item.quota)}`"
-            >
-              {{ t(`dashboard.quotaState.${quotaRisk(item.quota)}`) }}
-            </span>
-          </div>
-
-          <p class="mt-5 font-mono text-2xl font-bold text-gray-950 dark:text-white">
-            ${{ formatCost(item.total_actual_cost) }}
-          </p>
-
-          <div class="mt-4 space-y-2 border-t border-gray-200/80 pt-4 text-xs dark:border-dark-700">
-            <div class="platform-row">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('dashboard.todayCost') }}</span>
-              <span class="font-mono text-gray-900 dark:text-white">${{ formatCost(item.today_actual_cost) }}</span>
-            </div>
-            <div class="platform-row">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('dashboard.requests') }}</span>
-              <span class="font-mono text-gray-700 dark:text-gray-300">
-                {{ item.total_requests > 0 ? formatNumber(item.total_requests) : '-' }}
+          <div class="platform-row">
+            <div class="col-span-2 flex flex-wrap items-center gap-2 md:col-span-1">
+              <h3 class="text-sm font-semibold">
+                {{ item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }}
+              </h3>
+              <span
+                v-if="hasAnyLimit(item.quota) && !item.isOther"
+                class="quota-state"
+                :class="`quota-state--${quotaRisk(item.quota)}`"
+              >
+                {{ t(`dashboard.quotaState.${quotaRisk(item.quota)}`) }}
               </span>
             </div>
-            <div class="platform-row">
-              <span class="text-gray-500 dark:text-gray-400">{{ t('dashboard.tokens') }}</span>
-              <span class="font-mono text-gray-700 dark:text-gray-300">
-                {{ item.total_tokens > 0 ? formatTokens(item.total_tokens) : '-' }}
-              </span>
-            </div>
+            <dl>
+              <dt>{{ t('dashboard.totalActualCost') }}</dt>
+              <dd>${{ formatCost(item.total_actual_cost) }}</dd>
+            </dl>
+            <dl>
+              <dt>{{ t('dashboard.todayCost') }}</dt>
+              <dd>${{ formatCost(item.today_actual_cost) }}</dd>
+            </dl>
+            <dl>
+              <dt>{{ t('dashboard.requests') }}</dt>
+              <dd>{{ item.isOther ? '—' : formatNumber(item.total_requests) }}</dd>
+            </dl>
+            <dl>
+              <dt>{{ t('dashboard.tokens') }}</dt>
+              <dd>{{ item.isOther ? '—' : formatTokens(item.total_tokens) }}</dd>
+            </dl>
           </div>
 
           <div
             v-if="hasAnyLimit(item.quota) && !item.isOther"
-            class="mt-4 space-y-3 border-t border-gray-200/80 pt-4 dark:border-dark-700"
+            class="mt-4 grid gap-4 md:grid-cols-[minmax(7rem,1fr)_repeat(3,minmax(0,1.4fr))]"
           >
             <div class="flex items-center gap-1">
-              <p class="text-[11px] font-semibold uppercase text-gray-500 dark:text-dark-300">
+              <p class="text-xs font-medium text-gray-500 dark:text-dark-300">
                 {{ t('dashboard.platformQuota.title') }}
               </p>
               <HelpTooltip :content="t('dashboard.platformQuota.help')" width-class="w-72" />
@@ -210,13 +158,14 @@
               <div v-if="getQuotaLimit(item.quota, window) != null" class="space-y-1.5">
                 <!-- 限额为 0 表示该时间窗口完全禁用。 -->
                 <template v-if="getQuotaLimit(item.quota, window) === 0">
-                  <div class="flex items-center justify-between text-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-x-2 text-xs">
                     <span class="text-gray-600 dark:text-gray-300">{{ t(`dashboard.platformQuota.${window}`) }}</span>
-                    <span class="font-mono text-red-500">{{ t('dashboard.platformQuota.disabled') }}</span>
+                    <span class="tabular-nums text-red-500">{{ t('dashboard.platformQuota.disabled') }}</span>
                   </div>
                   <div
                     class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700"
                     role="progressbar"
+                    :aria-label="t(`dashboard.platformQuota.${window}`)"
                     aria-valuenow="100"
                     aria-valuemin="0"
                     aria-valuemax="100"
@@ -227,9 +176,9 @@
 
                 <!-- 正常配额同时展示金额与百分比，避免用户自行计算。 -->
                 <template v-else>
-                  <div class="flex items-center justify-between text-xs">
+                  <div class="flex flex-wrap items-center justify-between gap-x-2 text-xs">
                     <span class="text-gray-600 dark:text-gray-300">{{ t(`dashboard.platformQuota.${window}`) }}</span>
-                    <span class="font-mono text-gray-700 dark:text-gray-200">
+                    <span class="tabular-nums text-gray-700 dark:text-gray-200">
                       ${{ formatUsd(getQuotaUsage(item.quota, window)) }} /
                       ${{ formatUsd(getQuotaLimit(item.quota, window) || 0) }}
                     </span>
@@ -237,6 +186,7 @@
                   <div
                     class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700"
                     role="progressbar"
+                    :aria-label="t(`dashboard.platformQuota.${window}`)"
                     :aria-valuenow="getQuotaPercent(item.quota, window)"
                     aria-valuemin="0"
                     aria-valuemax="100"
@@ -247,7 +197,7 @@
                       :style="{ width: `${getQuotaPercent(item.quota, window)}%` }"
                     ></div>
                   </div>
-                  <p class="flex items-center justify-between text-[10px] text-gray-400">
+                  <p class="flex flex-wrap items-center justify-between gap-x-2 text-xs text-gray-500 dark:text-dark-300">
                     <span>{{ getQuotaPercent(item.quota, window) }}%</span>
                     <span v-if="getQuotaResetAt(item.quota, window)">
                       {{ t('dashboard.platformQuota.resetsAt', { time: formatResetTime(getQuotaResetAt(item.quota, window)) }) }}
@@ -267,6 +217,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DashboardMetricCard from '@/components/common/DashboardMetricCard.vue'
+import { formatPoints } from '@/utils/points'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import type { PlatformDashboardStats, UserDashboardStats as UserStatsType } from '@/api/usage'
 import type { PlatformQuotaItem } from '@/types'
@@ -306,10 +257,6 @@ const PLATFORM_LABELS: Record<string, string> = {
 }
 
 const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform
-const platformInitial = (item: FusedPlatformCard) => {
-  const label = item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform)
-  return label.slice(0, 1).toUpperCase()
-}
 
 // 后端按平台聚合时可能无法归属少量记录，这里用“其他”补足差值，避免总额对不上。
 const OTHER_THRESHOLD = 0.0001
@@ -451,7 +398,6 @@ function formatResetTime(iso: string): string {
   })
 }
 
-const formatBalance = (value: number) => usdFormatter.format(value)
 const formatNumber = (value: number) => value.toLocaleString()
 const formatCost = (value: number) => value.toFixed(4)
 const formatTokens = (value: number) => {
@@ -463,173 +409,48 @@ const formatDuration = (ms: number) => ms >= 1000 ? `${(ms / 1000).toFixed(2)}s`
 </script>
 
 <style scoped>
-.stats-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.stats-heading h2 {
-  color: #0f172a;
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
-.stats-heading > p {
-  max-width: 34rem;
-  color: #64748b;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  text-align: right;
-}
-
-.stats-eyebrow {
-  margin-bottom: 0.25rem;
-  color: #0f9488;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.metric-accent {
-  color: #0f766e;
-  font-weight: 600;
-}
-
-.metric-accent--violet {
-  color: #7c3aed;
-}
-
 .metric-divider {
-  margin: 0 0.3rem;
-  color: #cbd5e1;
-}
-
-.platform-section {
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.62);
-  padding: 1.25rem;
-}
-
-.platform-count {
-  flex-shrink: 0;
-  border: 1px solid rgba(13, 148, 136, 0.18);
-  border-radius: 999px;
-  background: rgba(13, 148, 136, 0.08);
-  padding: 0.3rem 0.65rem;
-  color: #0f766e;
-  font-size: 0.7rem;
-  font-weight: 700;
-}
-
-.platform-card {
-  min-width: 0;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  border-radius: 8px;
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(248, 250, 252, 0.8));
-  padding: 1rem;
-  transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
-}
-
-.platform-card:hover {
-  border-color: rgba(13, 148, 136, 0.35);
-  box-shadow: 0 18px 42px -30px rgba(13, 148, 136, 0.45);
-  transform: translateY(-2px);
-}
-
-.platform-card--other {
-  border-style: dashed;
-}
-
-.platform-mark {
-  display: flex;
-  width: 2.25rem;
-  height: 2.25rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(13, 148, 136, 0.18);
-  border-radius: 8px;
-  background: rgba(13, 148, 136, 0.08);
-  color: #0f766e;
-  font-size: 0.8rem;
-  font-weight: 800;
+  margin-inline: .3rem;
+  color: var(--wn-muted);
 }
 
 .platform-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  color: var(--wn-ink);
+  overflow-wrap: anywhere;
+}
+
+.platform-row dt {
+  color: var(--wn-muted);
+  font-size: .75rem;
+}
+
+.platform-row dd {
+  margin-top: .125rem;
+  font-size: .875rem;
+  font-weight: 600;
 }
 
 .quota-state {
-  flex-shrink: 0;
-  border-radius: 999px;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.625rem;
-  font-weight: 700;
+  font-size: .75rem;
+  font-weight: 500;
 }
 
-.quota-state--healthy { background: #dcfce7; color: #15803d; }
-.quota-state--warning { background: #fef3c7; color: #b45309; }
+.quota-state--healthy { color: var(--wn-accent); }
+.quota-state--warning { @apply text-amber-700 dark:text-amber-300; }
 .quota-state--critical,
-.quota-state--disabled { background: #ffe4e6; color: #be123c; }
+.quota-state--disabled { @apply text-red-700 dark:text-red-300; }
 
-:global(.dark .stats-heading h2) { color: #f8fafc; }
-:global(.dark .stats-heading > p) { color: #94a3b8; }
-:global(.dark .metric-accent) { color: #5eead4; }
-:global(.dark .metric-accent--violet) { color: #c4b5fd; }
-
-:global(.dark .platform-section) {
-  border-color: rgba(148, 163, 184, 0.12);
-  background: rgba(4, 8, 17, 0.45);
-}
-
-:global(.dark .platform-count) {
-  border-color: rgba(45, 212, 191, 0.2);
-  background: rgba(20, 184, 166, 0.1);
-  color: #5eead4;
-}
-
-:global(.dark .platform-card) {
-  border-color: rgba(148, 163, 184, 0.12);
-  background: linear-gradient(145deg, rgba(10, 15, 27, 0.98), rgba(4, 8, 17, 0.92));
-}
-
-:global(.dark .platform-mark) {
-  border-color: rgba(45, 212, 191, 0.2);
-  background: rgba(20, 184, 166, 0.1);
-  color: #5eead4;
-}
-
-:global(.dark .quota-state--healthy) { background: rgba(34, 197, 94, 0.14); color: #86efac; }
-:global(.dark .quota-state--warning) { background: rgba(245, 158, 11, 0.14); color: #fcd34d; }
-:global(.dark .quota-state--critical),
-:global(.dark .quota-state--disabled) { background: rgba(244, 63, 94, 0.14); color: #fda4af; }
-
-@media (max-width: 767px) {
-  .stats-heading {
-    align-items: flex-start;
-    flex-direction: column;
+@media (min-width: 768px) {
+  .platform-row {
+    grid-template-columns: minmax(0, 1.35fr) repeat(4, minmax(0, 1fr));
   }
 
-  .stats-heading > p {
-    text-align: left;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .platform-card {
-    transition: none;
-  }
-
-  .platform-card:hover {
-    transform: none;
+  .platform-row dl {
+    text-align: right;
   }
 }
 </style>

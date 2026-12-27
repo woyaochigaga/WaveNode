@@ -1,13 +1,14 @@
 :root {
   color-scheme: light;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #f8faf9;
-  color: #182925;
+  --display: Georgia, "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  background: #f8f8f4;
+  color: #142c2a;
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-a { color: #086b5f; text-underline-offset: 3px; }
+a { color: #08675d; text-underline-offset: 3px; }
 a:focus-visible { outline: 3px solid #0f766e; outline-offset: 3px; }
 
 header {
@@ -15,19 +16,23 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.4rem max(1.25rem, calc((100vw - 1100px) / 2));
-  background: #fff;
+  min-height: 72px;
+  padding: 10px 4%;
 }
 
 header a { text-decoration: none; font-weight: 650; }
-header nav { display: flex; gap: 1.5rem; }
-.brand { display: flex; gap: .6rem; align-items: center; color: inherit; font-size: 1.2rem; }
+header nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 26px; }
+header nav a { display: inline-flex; align-items: center; min-height: 40px; font-size: 15px; color: inherit; font-weight: 500; }
+header nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
+header nav a:last-child { border-radius: 99px; padding-inline: 18px; color: #f8f8f4; background: #142c2a; }
+.brand { display: flex; gap: .6rem; align-items: center; color: inherit; font: bold 25px/1 var(--display); }
 
 main { max-width: 820px; padding: 4rem 1.25rem 6rem; margin: auto; }
 .eyebrow { color: #087e6d; font-size: .9rem; font-weight: 700; }
-h1 { margin: 0 0 1.2rem; font-size: 2.3rem; line-height: 1.3; }
-h2 { margin-top: 2.6rem; font-size: 1.45rem; }
-p, li, dd { max-width: 65ch; color: #344a42; line-height: 1.8; }
+h1, h2 { font-family: var(--display); font-weight: 600; text-wrap: balance; }
+h1 { margin: 0 0 1.2rem; font-size: 2.75rem; line-height: 1.3; }
+h2 { margin-top: 2.6rem; font-size: 1.65rem; }
+p, li, dd { max-width: 65ch; overflow-wrap: anywhere; color: #344a42; line-height: 1.8; }
 li + li { margin-top: .5rem; }
 .intro { max-width: 660px; font-size: 1.14rem; }
 .breadcrumb { font-size: .86rem; }
@@ -43,9 +48,9 @@ dt, summary { font-weight: 650; }
 dd { margin: .4rem 0 1.4rem; }
 details { border-bottom: 1px solid #81958d40; }
 summary { cursor: pointer; padding: 1rem 0; }
-pre { overflow-x: auto; padding: 1.4rem; border-radius: .6rem; background: #152721; color: #e4f5ee; line-height: 1.6; }
+pre { overflow-x: auto; padding: 1.4rem; border-radius: 7px; background: #132b29; color: #e4f5ee; line-height: 1.6; }
 code { font-size: .94em; }
-.start-link { display: inline-flex; align-items: center; min-height: 44px; padding: .65rem 1rem; margin-top: 1.4rem; border-radius: .4rem; background: #0f766e; color: #fff; font-weight: 650; text-decoration: none; }
+.start-link { display: inline-flex; align-items: center; min-height: 44px; padding: .65rem 1rem; margin-top: 1.4rem; border-radius: 99px; background: #08675d; color: #fff; font-weight: 650; text-decoration: none; }
 .start-link:hover { background: #095d54; }
 .note { margin-top: 2rem; padding: .8rem 1.2rem; border-left: 3px solid #0f766e; background: #e9f4ef; }
 footer { padding: 2rem 1.25rem; text-align: center; background: #eaf2ee; }
@@ -59,14 +64,21 @@ footer { padding: 2rem 1.25rem; text-align: center; background: #eaf2ee; }
 }
 
 @media (max-width: 600px) {
-  header { align-items: flex-start; flex-direction: column; }
+  header { align-items: flex-start; flex-direction: column; gap: 8px; }
+  header nav { width: 100%; justify-content: space-between; gap: 6px; }
+  header nav a { font-size: 14px; }
+  header nav a:last-child { padding-inline: 13px; }
+  .brand { font-size: 22px; }
   main { padding-top: 1.5rem; }
 }
 
 @media (prefers-color-scheme: dark) {
-  :root { color-scheme: dark; background: #090f19; color: #f1f5f9; }
-  header, footer { background: #111b29; }
-  p, li, dd { color: #cbd5e1; }
-  a { color: #5eead4; }
+  :root { color-scheme: dark; background: #0e1513; color: #f7f9f7; }
+  footer { background: #151e1c; }
+  header nav a { color: #f7f9f7; }
+  header nav a:last-child { color: #142c2a; background: #f8f8f4; }
+  .eyebrow { color: #6bc4b3; }
+  p, li, dd { color: #c6d0ca; }
+  a { color: #93d1c2; }
   .note { background: #102a30; }
 }

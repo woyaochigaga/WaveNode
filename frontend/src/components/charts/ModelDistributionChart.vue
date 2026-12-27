@@ -339,19 +339,10 @@ const showAccountCost = computed(() => props.showAccountCost)
 const distributionColspan = computed(() => showAccountCost.value ? 6 : 5)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
+// 模型分布与排行共用青蓝、石墨色阶，邻接扇区保持明度差。
 const chartColors = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#ec4899',
-  '#14b8a6',
-  '#f97316',
-  '#6366f1',
-  '#84cc16',
-  '#06b6d4',
-  '#a855f7'
+  '#057b96', '#83bfcf', '#364d5e', '#8ca1b4', '#518c87', '#aacfc9',
+  '#406e89', '#96b0bf', '#447378', '#7db0aa', '#567486', '#85b3c2'
 ]
 
 const displayModelStats = computed(() => {

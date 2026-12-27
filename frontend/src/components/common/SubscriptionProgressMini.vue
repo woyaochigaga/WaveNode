@@ -3,11 +3,13 @@
     <!-- Mini Progress Display -->
     <button
       @click="toggleTooltip"
-      class="flex cursor-pointer items-center gap-2 rounded-xl bg-purple-50 px-3 py-1.5 transition-colors hover:bg-purple-100 dark:bg-purple-900/20 dark:hover:bg-purple-900/30"
+      class="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-2 py-1.5 text-gray-600 transition-colors hover:bg-gray-100 dark:text-dark-300 dark:hover:bg-dark-800"
+      :aria-label="t('subscriptionProgress.viewDetails')"
+      :aria-expanded="tooltipOpen"
       :title="t('subscriptionProgress.viewDetails')"
     >
-      <Icon name="creditCard" size="sm" class="text-purple-600 dark:text-purple-400" />
-      <div class="flex items-center gap-1.5">
+      <Icon name="creditCard" size="sm" />
+      <div class="hidden items-center gap-1.5 sm:flex">
         <!-- Combined progress indicator -->
         <div class="flex items-center gap-0.5">
           <div
@@ -17,7 +19,7 @@
             :class="getProgressDotClass(sub)"
           ></div>
         </div>
-        <span class="text-xs font-medium text-purple-700 dark:text-purple-300">
+        <span class="text-xs font-medium tabular-nums">
           {{ activeSubscriptions.length }}
         </span>
       </div>
@@ -27,7 +29,7 @@
     <transition name="dropdown">
       <div
         v-if="tooltipOpen"
-        class="absolute right-0 z-50 mt-2 w-[340px] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-dark-700 dark:bg-dark-800"
+        class="fixed inset-x-3 top-14 z-50 mt-2 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:w-[340px]"
       >
         <div class="border-b border-gray-100 p-3 dark:border-dark-700">
           <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
@@ -38,7 +40,7 @@
           </p>
         </div>
 
-        <div class="max-h-64 overflow-y-auto">
+        <div class="max-h-[min(16rem,50dvh)] overflow-y-auto">
           <div
             v-for="subscription in displaySubscriptions"
             :key="subscription.id"

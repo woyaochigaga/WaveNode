@@ -43,6 +43,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/products',
+    name: 'Products',
+    component: () => import('@/views/ProductsView.vue'),
+    meta: {
+      requiresAuth: false,
+      title: 'Product',
+      titleKey: 'home.productTitle',
+      descriptionKey: 'home.productSummary',
+      seoIndexable: true
+    }
+  },
+  {
     path: '/login',
     name: 'Login',
     component: () => import('@/views/auth/LoginView.vue'),

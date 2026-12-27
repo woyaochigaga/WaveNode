@@ -33,7 +33,7 @@ async function options(path = '/official-prices/chatgpt?country=us') {
   await router.push(path)
   await router.isReady()
   const i18n = createI18n({ legacy: false, locale: 'zh', messages: { zh: { ...zh, common: { loading: '加载中' }, home: { switchToLight: '浅色', switchToDark: '深色' } } } })
-  return { router, global: { plugins: [router, i18n], stubs: { Icon: true, PlatformIcon: true, LocaleSwitcher: true } } }
+  return { router, global: { plugins: [router, i18n], stubs: { PublicHeader: true, Icon: true, PlatformIcon: true, LocaleSwitcher: true } } }
 }
 
 describe('订阅价格页面', () => {
@@ -48,9 +48,11 @@ describe('订阅价格页面', () => {
     const hidden = mount(HomeOfficialPrices, await options())
     await flushPromises()
     expect(hidden.find('#official-prices').exists()).toBe(false)
+    expect(hidden.emitted('visible')).toEqual([[false]])
     hidden.unmount()
     const visible = mount(HomeOfficialPrices, await options())
     await flushPromises()
+    expect(visible.emitted('visible')).toEqual([[true]])
     expect(visible.get('[data-country="cn"]').text()).toContain('暂无报价')
     expect(visible.get('.op-price').text()).toContain('120.00')
     expect(visible.get('[data-country="us"]').attributes('href')).toContain('country=us')
@@ -58,11 +60,51 @@ describe('订阅价格页面', () => {
     visible.unmount()
   })
 
+  it('功能关闭、无报价、仅有充值或加载失败时不显示首页锚点', async () => {
+    vi.mocked(officialPricesAPI.getPublic)
+      .mockResolvedValueOnce({ ...data, enabled: false })
+      .mockResolvedValueOnce({ ...data, records: [] })
+      .mockResolvedValueOnce({ ...data, records: [{ ...data.records[0]!, kind: 'credit' }] })
+      .mockRejectedValueOnce(new Error('offline'))
+    for (let i = 0; i < 4; i++) {
+      const wrapper = mount(HomeOfficialPrices, await options())
+      await flushPromises()
+      expect(wrapper.find('#official-prices').exists()).toBe(false)
+      expect(wrapper.emitted('visible')).toEqual([[false]])
+      wrapper.unmount()
+    }
+  })
+
+  it('不同产品独立选择订阅，链接携带地区与当前套餐', async () => {
+    const base = data.records[0]!
+    vi.mocked(officialPricesAPI.getPublic).mockResolvedValueOnce({
+      ...data,
+      records: [
+        ...data.records,
+        { ...base, plan: 'Plus Annual', price_cny: 1200, billing_period: 'annual' },
+        { ...base, slug: 'claude', plan: 'Credits', kind: 'credit', price_cny: 1 },
+        { ...base, slug: 'claude', plan: 'Claude Annual', billing_period: 'annual', price_cny: 1350 }
+      ]
+    })
+    const wrapper = mount(HomeOfficialPrices, await options())
+    await flushPromises()
+    expect(officialPricesAPI.getPublic).toHaveBeenCalledWith(true)
+    expect(officialPricesAPI.getPublic).toHaveBeenCalledTimes(1)
+    await wrapper.get('#home-plan-chatgpt').setValue('Plus Annual')
+    expect(wrapper.findAll('.op-price').map(node => node.text())).toEqual(['¥1,200.00', '¥1,350.00'])
+    const link = wrapper.get('[data-country="us"]').attributes('href')
+    expect(link).toContain('plan=Plus+Annual')
+    expect(link).toContain('country=us')
+    wrapper.unmount()
+  })
+
   it('从地区链接进入仍显示全部地区；排序和搜索不改变最低价', async () => {
     const wrapper = mount(OfficialPricesView, await options())
     await flushPromises()
     expect(wrapper.findAll('tbody tr')).toHaveLength(3)
     expect(wrapper.get('tr.is-selected').attributes('data-country')).toBe('us')
+    expect(wrapper.findAll('.op-detail-summary .op-price').map(node => node.text())).toEqual(['¥120.00', '¥135.00'])
+    expect(wrapper.get('.op-detail-summary').text()).toContain('较最低价 +¥15.00')
     await wrapper.get('input[type="search"]').setValue('美国')
     expect(wrapper.findAll('tbody tr')).toHaveLength(1)
     expect(wrapper.get('.op-price').text()).toContain('120.00')

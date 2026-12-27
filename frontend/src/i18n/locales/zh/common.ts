@@ -236,6 +236,7 @@ export default {
     promoCodes: '优惠码',
     settings: '系统设置',
     myAccount: '我的账户',
+    apiAccess: 'API 接入与用量',
     lightMode: '浅色模式',
     darkMode: '深色模式',
     collapse: '收起',

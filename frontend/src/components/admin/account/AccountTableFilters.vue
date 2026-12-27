@@ -1,17 +1,20 @@
 <template>
-  <div class="flex flex-wrap items-center gap-3">
+  <!-- 搜索与操作独立成行，下面的筛选项按可用宽度等分。 -->
+  <div class="contents">
     <SearchInput
       :model-value="searchQuery"
       :placeholder="t('admin.accounts.searchAccounts')"
-      class="w-full sm:w-64"
+      class="min-w-0 flex-[1_1_15rem] md:max-w-sm"
       @update:model-value="$emit('update:searchQuery', $event)"
       @search="$emit('change')"
     />
-    <Select :model-value="filters.platform" class="w-40" :options="pOpts" @update:model-value="updatePlatform" @change="$emit('change')" />
-    <Select :model-value="filters.type" class="w-40" :options="tOpts" @update:model-value="updateType" @change="$emit('change')" />
-    <Select :model-value="filters.status" class="w-40" :options="sOpts" @update:model-value="updateStatus" @change="$emit('change')" />
-    <Select :model-value="filters.privacy_mode" class="w-40" :options="privacyOpts" @update:model-value="updatePrivacyMode" @change="$emit('change')" />
-    <Select :model-value="filters.group" class="w-40" :options="gOpts" @update:model-value="updateGroup" @change="$emit('change')" />
+    <div class="order-last grid w-full grid-cols-2 gap-2 md:grid-cols-5">
+      <Select :model-value="filters.platform" :options="pOpts" :aria-label="pOpts[0].label" @update:model-value="updatePlatform" @change="$emit('change')" />
+      <Select :model-value="filters.type" :options="tOpts" :aria-label="tOpts[0].label" @update:model-value="updateType" @change="$emit('change')" />
+      <Select :model-value="filters.status" :options="sOpts" :aria-label="sOpts[0].label" @update:model-value="updateStatus" @change="$emit('change')" />
+      <Select :model-value="filters.privacy_mode" :options="privacyOpts" :aria-label="privacyOpts[0].label" @update:model-value="updatePrivacyMode" @change="$emit('change')" />
+      <Select :model-value="filters.group" class="col-span-2 md:col-span-1" :options="gOpts" :aria-label="gOpts[0].label" @update:model-value="updateGroup" @change="$emit('change')" />
+    </div>
   </div>
 </template>
 

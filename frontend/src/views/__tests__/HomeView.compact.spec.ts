@@ -48,6 +48,7 @@ function mountHome(settings: Record<string, unknown> = {}) {
   return mount(HomeView, {
     global: {
       stubs: {
+        HomeOfficialPrices: true,
         RouterLink: RouterLinkStub,
         LocaleSwitcher: { template: '<div data-testid="locale-switcher" />' },
         Icon: { template: '<span data-testid="icon" />' },
@@ -76,7 +77,11 @@ describe('HomeView compact mode', () => {
     appStore.fetchPublicSettings.mockClear()
     appStore.apiBaseUrl = ''
     localStorage.clear()
-    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList)
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn()
+    } as unknown as MediaQueryList)
   })
 
   it('renders custom HTML ahead of compact mode', () => {
@@ -87,6 +92,49 @@ describe('HomeView compact mode', () => {
 
     expect(wrapper.get('#custom-home').text()).toBe('Custom home')
     expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(false)
+  })
+
+  it('视频加载失败时保留封面、接入操作和下一区入口', async () => {
+    const wrapper = mountHome()
+    await wrapper.get('.hero-art video').trigger('error')
+    expect(wrapper.find('.hero-art video').exists()).toBe(false)
+    expect(wrapper.find('.film-toggle').exists()).toBe(false)
+    expect(wrapper.get('.hero-art img').attributes('src')).toBe('/art/relay.webp')
+    expect(wrapper.get('.hero-endpoint code').text()).toBe(`${window.location.origin}/v1`)
+    expect(wrapper.get('.next-gallery').attributes('href')).toBe('#gateway-features')
+    expect(wrapper.find('#gateway-features').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('减少动态时不自动加载视频，主动播放再暂停后恢复静帧', async () => {
+    vi.mocked(window.matchMedia).mockImplementation(query => ({
+      matches: query.includes('prefers-reduced-motion'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as unknown as MediaQueryList))
+    const wrapper = mountHome()
+    const toggle = wrapper.get('.film-toggle')
+    expect(wrapper.find('video').exists()).toBe(false)
+    await toggle.trigger('click')
+    await wrapper.get('.hero-art video').trigger('playing')
+    expect(toggle.attributes('aria-label')).toBe('home.pause')
+    await toggle.trigger('click')
+    expect(wrapper.find('video').exists()).toBe(false)
+    expect(toggle.attributes('aria-label')).toBe('home.play')
+    wrapper.unmount()
+  })
+
+  it('links directly to regional prices only while the quote section is available', async () => {
+    const wrapper = mountHome()
+    const target = 'a[href="#official-prices"]'
+    expect(wrapper.find(target).exists()).toBe(false)
+    const quotes = wrapper.getComponent({ name: 'HomeOfficialPrices' })
+    quotes.vm.$emit('visible', true)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get(target).text()).toContain('home.regionalPrices')
+    quotes.vm.$emit('visible', false)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find(target).exists()).toBe(false)
   })
 
   it('renders custom URL content ahead of compact mode', () => {
@@ -110,7 +158,10 @@ describe('HomeView compact mode', () => {
     const wrapper = mountHome(settings)
 
     expect(wrapper.find('[data-testid="compact-home"]').exists()).toBe(false)
-    expect(wrapper.find('.terminal-container').exists()).toBe(true)
+    expect(wrapper.get('h1').text()).toBe('Test site')
+    expect(wrapper.get('video').attributes('src')).toBe('/art/relay.mp4')
+    expect(wrapper.get('.hero-links').getComponent(RouterLinkStub).props('to')).toBe('/login')
+    expect(wrapper.get('.hero-links a[target="_blank"]').attributes('href')).toBe('/guides/')
   })
 
   it.each([

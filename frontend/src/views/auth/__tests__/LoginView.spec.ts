@@ -2,9 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, pushMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, pushMock, setLocaleMock } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
-  pushMock: vi.fn()
+  pushMock: vi.fn(),
+  setLocaleMock: vi.fn()
 }))
 
 const publicSettings = {
@@ -44,8 +45,14 @@ vi.mock('vue-i18n', () => ({
     }
   }),
   useI18n: () => ({
-    t: (key: string) => key
+    t: (key: string) => key,
+    locale: { value: 'zh' }
   })
+}))
+
+vi.mock('@/i18n', () => ({
+  availableLocales: [{ code: 'zh', name: '中文' }, { code: 'en', name: 'English' }],
+  setLocale: setLocaleMock
 }))
 
 vi.mock('@/stores', () => ({
@@ -55,6 +62,9 @@ vi.mock('@/stores', () => ({
     login2FA: vi.fn()
   }),
   useAppStore: () => ({
+    siteName: 'WaveNode',
+    siteLogo: '/custom-brand.svg',
+    fetchPublicSettings: vi.fn(),
     showError: vi.fn(),
     showSuccess: vi.fn(),
     showWarning: vi.fn()
@@ -73,14 +83,13 @@ function mountLogin() {
   return mount(LoginView, {
     global: {
       stubs: {
-        AuthLayout: { template: '<div><slot /><slot name="footer" /></div>' },
         DingTalkOAuthSection: true,
         EmailOAuthButtons: true,
         Icon: true,
         LinuxDoOAuthSection: true,
         LoginAgreementPrompt: true,
         OidcOAuthSection: true,
-        RouterLink: { template: '<a><slot /></a>' },
+        RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         TotpLoginModal: true,
         TurnstileWidget: true,
         WechatOAuthSection: true,
@@ -90,11 +99,42 @@ function mountLogin() {
   })
 }
 
-describe('LoginView registration entry', () => {
+describe('LoginView', () => {
   beforeEach(() => {
     getPublicSettingsMock.mockReset()
     pushMock.mockReset()
+    setLocaleMock.mockReset()
     getPublicSettingsMock.mockResolvedValue(publicSettings)
+  })
+
+  it('保留站点品牌和回首页入口，支持不离开登录页切换语言', async () => {
+    const wrapper = mountLogin()
+    await flushPromises()
+
+    const brand = wrapper.get('a[href="/home"]')
+    expect(brand.text()).toBe('WaveNode')
+    expect(brand.get('img').attributes('src')).toBe('/custom-brand.svg')
+    expect(wrapper.get('main h1').text()).toBe('auth.welcomeBack')
+    await wrapper.get('button[aria-label="home.selectLanguage"]').trigger('click')
+    const english = wrapper.findAll('header button').find(button => button.text() === 'English')
+    expect(english).toBeDefined()
+    await english!.trigger('click')
+    expect(setLocaleMock).toHaveBeenCalledWith('en')
+    wrapper.unmount()
+  })
+
+  it.each([true, false])('后台模式 %s 时按设置显示密码重置入口', async (backendMode) => {
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings,
+      password_reset_enabled: true,
+      backend_mode_enabled: backendMode
+    })
+    const wrapper = mountLogin()
+    await flushPromises()
+
+    expect(wrapper.find('a[href="/forgot-password"]').exists()).toBe(!backendMode)
+    expect(wrapper.find('a[href="/register"]').exists()).toBe(!backendMode)
+    wrapper.unmount()
   })
 
   it('shows the registration entry when registration is enabled', async () => {

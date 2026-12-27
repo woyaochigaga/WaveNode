@@ -33,7 +33,8 @@ function fallbackCopy(text: string): boolean {
   }
 }
 
-export function useClipboard() {
+/** 按钮本身会显示成功状态时可关闭浮层，避免在手机端遮挡导航。 */
+export function useClipboard({ notify = true } = {}) {
   const appStore = useAppStore()
   const copied = ref(false)
 
@@ -58,7 +59,7 @@ export function useClipboard() {
 
     if (success) {
       copied.value = true
-      appStore.showSuccess(successMessage || t('common.copiedToClipboard'))
+      if (notify) appStore.showSuccess(successMessage || t('common.copiedToClipboard'))
       setTimeout(() => {
         copied.value = false
       }, 2000)

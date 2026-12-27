@@ -77,6 +77,13 @@ describe('useClipboard', () => {
     expect(mockShowSuccess).toHaveBeenCalledWith('已复制')
   })
 
+  it('按钮自行反馈时保留复制状态且不使用全局提示', async () => {
+    const { copied, copyToClipboard } = useClipboard({ notify: false })
+    expect(await copyToClipboard('https://example.test/v1')).toBe(true)
+    expect(copied.value).toBe(true)
+    expect(mockShowSuccess).not.toHaveBeenCalled()
+  })
+
   it('无自定义消息时使用 i18n 默认消息', async () => {
     const { copyToClipboard } = useClipboard()
 

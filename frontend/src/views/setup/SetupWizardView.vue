@@ -1,67 +1,34 @@
 <template>
-  <div
-    class="flex min-h-screen items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 p-4 dark:from-dark-900 dark:to-dark-800"
-  >
-    <div class="w-full max-w-2xl">
-      <!-- Logo & Title -->
-      <div class="mb-8 text-center">
-        <div
-          class="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-600 shadow-lg"
+  <main class="setup-page min-h-screen px-4 py-8 sm:px-8 sm:py-14">
+    <div class="mx-auto max-w-3xl">
+      <header class="mb-8">
+        <h1 class="flex items-center gap-3 text-3xl font-semibold">
+          <img src="/wave-logo.svg" alt="" width="40" height="40" class="shrink-0" />
+          {{ t('setup.title') }}
+        </h1>
+        <p class="mt-2 text-sm text-gray-600 dark:text-dark-300">{{ t('setup.description') }}</p>
+      </header>
+
+      <ol class="mb-8 grid grid-cols-4 gap-2">
+        <li
+          v-for="(step, index) in steps"
+          :key="step.id"
+          :aria-current="currentStep === index ? 'step' : undefined"
+          class="flex min-w-0 items-center justify-center gap-2 border-t-2 pt-3 text-sm font-medium sm:justify-start"
+          :class="index <= currentStep
+            ? 'border-primary-700 text-primary-700 dark:border-primary-400 dark:text-primary-300'
+            : 'border-gray-300 text-gray-500 dark:border-dark-600 dark:text-dark-400'"
         >
-          <Icon name="cog" size="xl" class="text-white" />
-        </div>
-        <h1 class="text-3xl font-bold text-gray-900 dark:text-white">{{ t('setup.title') }}</h1>
-        <p class="mt-2 text-gray-500 dark:text-dark-400">{{ t('setup.description') }}</p>
-      </div>
+          <Icon v-if="index < currentStep" name="check" size="md" :stroke-width="2" />
+          <span v-else>{{ index + 1 }}</span>
+          <span class="sr-only sm:not-sr-only">{{ step.title }}</span>
+        </li>
+      </ol>
 
-      <!-- Progress Steps -->
-      <div class="mb-8">
-        <div class="flex items-center justify-center">
-          <template v-for="(step, index) in steps" :key="step.id">
-            <div class="flex items-center">
-              <div
-                :class="[
-                  'flex h-10 w-10 items-center justify-center rounded-full text-sm font-semibold transition-all',
-                  currentStep > index
-                    ? 'bg-primary-500 text-white'
-                    : currentStep === index
-                      ? 'bg-primary-500 text-white ring-4 ring-primary-100 dark:ring-primary-900'
-                      : 'bg-gray-200 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
-                ]"
-              >
-                <Icon
-                  v-if="currentStep > index"
-                  name="check"
-                  size="md"
-                  :stroke-width="2"
-                />
-                <span v-else>{{ index + 1 }}</span>
-              </div>
-              <span
-                class="ml-2 hidden text-sm font-medium sm:inline"
-                :class="
-                  currentStep >= index
-                    ? 'text-gray-900 dark:text-white'
-                    : 'text-gray-400 dark:text-dark-500'
-                "
-              >
-                {{ step.title }}
-              </span>
-            </div>
-            <div
-              v-if="index < steps.length - 1"
-              class="mx-2 h-0.5 w-6 sm:mx-3 sm:w-12"
-              :class="currentStep > index ? 'bg-primary-500' : 'bg-gray-200 dark:bg-dark-700'"
-            ></div>
-          </template>
-        </div>
-      </div>
-
-      <!-- Step Content -->
-      <div class="rounded-2xl bg-white p-8 shadow-xl dark:bg-dark-800">
+      <div class="setup-content rounded-lg border p-4 sm:p-8">
         <!-- Step 1: Database -->
         <div v-if="currentStep === 0" class="space-y-6">
-          <div class="mb-6 text-center">
+          <div class="mb-6">
             <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
               {{ t('setup.database.title') }}
             </h2>
@@ -72,8 +39,9 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.database.host') }}</label>
+              <label for="setup-database-host" class="input-label">{{ t('setup.database.host') }}</label>
               <input
+                id="setup-database-host"
                 v-model="formData.database.host"
                 type="text"
                 class="input"
@@ -81,8 +49,9 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.database.port') }}</label>
+              <label for="setup-database-port" class="input-label">{{ t('setup.database.port') }}</label>
               <input
+                id="setup-database-port"
                 v-model.number="formData.database.port"
                 type="number"
                 class="input"
@@ -91,22 +60,11 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-dark-700">
-            <div>
-              <p class="text-sm font-medium text-gray-900 dark:text-white">
-                {{ t("setup.redis.enableTls") }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-dark-400">
-                {{ t("setup.redis.enableTlsHint") }}
-              </p>
-            </div>
-            <Toggle v-model="formData.redis.enable_tls" />
-          </div>
-
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.database.username') }}</label>
+              <label for="setup-database-username" class="input-label">{{ t('setup.database.username') }}</label>
               <input
+                id="setup-database-username"
                 v-model="formData.database.user"
                 type="text"
                 class="input"
@@ -114,8 +72,9 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.database.password') }}</label>
+              <label for="setup-database-password" class="input-label">{{ t('setup.database.password') }}</label>
               <input
+                id="setup-database-password"
                 v-model="formData.database.password"
                 type="password"
                 class="input"
@@ -126,8 +85,9 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.database.databaseName') }}</label>
+              <label for="setup-database-databaseName" class="input-label">{{ t('setup.database.databaseName') }}</label>
               <input
+                id="setup-database-databaseName"
                 v-model="formData.database.dbname"
                 type="text"
                 class="input"
@@ -135,8 +95,10 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.database.sslMode') }}</label>
+              <label for="setup-database-sslMode" class="input-label">{{ t('setup.database.sslMode') }}</label>
               <Select
+                id="setup-database-sslMode"
+                :aria-label="t('setup.database.sslMode')"
                 v-model="formData.database.sslmode"
                 :options="[
                   { value: 'disable', label: t('setup.database.ssl.disable') },
@@ -186,7 +148,7 @@
 
         <!-- Step 2: Redis -->
         <div v-if="currentStep === 1" class="space-y-6">
-          <div class="mb-6 text-center">
+          <div class="mb-6">
             <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
               {{ t('setup.redis.title') }}
             </h2>
@@ -197,8 +159,9 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.redis.host') }}</label>
+              <label for="setup-redis-host" class="input-label">{{ t('setup.redis.host') }}</label>
               <input
+                id="setup-redis-host"
                 v-model="formData.redis.host"
                 type="text"
                 class="input"
@@ -206,8 +169,9 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.redis.port') }}</label>
+              <label for="setup-redis-port" class="input-label">{{ t('setup.redis.port') }}</label>
               <input
+                id="setup-redis-port"
                 v-model.number="formData.redis.port"
                 type="number"
                 class="input"
@@ -218,8 +182,9 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.redis.username') }}</label>
+              <label for="setup-redis-username" class="input-label">{{ t('setup.redis.username') }}</label>
               <input
+                id="setup-redis-username"
                 v-model="formData.redis.username"
                 type="text"
                 class="input"
@@ -227,8 +192,9 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.redis.password') }}</label>
+              <label for="setup-redis-password" class="input-label">{{ t('setup.redis.password') }}</label>
               <input
+                id="setup-redis-password"
                 v-model="formData.redis.password"
                 type="password"
                 class="input"
@@ -236,8 +202,9 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.redis.database') }}</label>
+              <label for="setup-redis-database" class="input-label">{{ t('setup.redis.database') }}</label>
               <input
+                id="setup-redis-database"
                 v-model.number="formData.redis.db"
                 type="number"
                 class="input"
@@ -246,7 +213,7 @@
             </div>
           </div>
 
-          <div class="flex items-center justify-between rounded-xl border border-gray-200 p-3 dark:border-dark-700">
+          <div class="flex items-center justify-between gap-4 rounded-lg border border-gray-200 p-3 dark:border-dark-700">
             <div>
               <p class="text-sm font-medium text-gray-900 dark:text-white">
                 {{ t("setup.redis.enableTls") }}
@@ -255,7 +222,7 @@
                 {{ t("setup.redis.enableTlsHint") }}
               </p>
             </div>
-            <Toggle v-model="formData.redis.enable_tls" />
+            <Toggle v-model="formData.redis.enable_tls" :aria-label="t('setup.redis.enableTls')" />
           </div>
 
           <button
@@ -302,7 +269,7 @@
 
         <!-- Step 3: Admin -->
         <div v-if="currentStep === 2" class="space-y-6">
-          <div class="mb-6 text-center">
+          <div class="mb-6">
             <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
               {{ t('setup.admin.title') }}
             </h2>
@@ -312,8 +279,9 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('setup.admin.email') }}</label>
+            <label for="setup-admin-email" class="input-label">{{ t('setup.admin.email') }}</label>
             <input
+              id="setup-admin-email"
               v-model="formData.admin.email"
               type="email"
               class="input"
@@ -322,8 +290,9 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('setup.admin.password') }}</label>
+            <label for="setup-admin-password" class="input-label">{{ t('setup.admin.password') }}</label>
             <input
+              id="setup-admin-password"
               v-model="formData.admin.password"
               type="password"
               class="input"
@@ -332,8 +301,9 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('setup.admin.confirmPassword') }}</label>
+            <label for="setup-admin-confirmPassword" class="input-label">{{ t('setup.admin.confirmPassword') }}</label>
             <input
+              id="setup-admin-confirmPassword"
               v-model="confirmPassword"
               type="password"
               class="input"
@@ -350,7 +320,7 @@
 
         <!-- Step 4: Complete -->
         <div v-if="currentStep === 3" class="space-y-6">
-          <div class="mb-6 text-center">
+          <div class="mb-6">
             <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
               {{ t('setup.ready.title') }}
             </h2>
@@ -360,7 +330,7 @@
           </div>
 
           <div class="space-y-4">
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
+            <div class="rounded-lg bg-gray-50 p-4 dark:bg-dark-700">
               <h3 class="mb-2 text-sm font-medium text-gray-500 dark:text-dark-400">
                 {{ t('setup.ready.database') }}
               </h3>
@@ -371,7 +341,7 @@
               </p>
             </div>
 
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
+            <div class="rounded-lg bg-gray-50 p-4 dark:bg-dark-700">
               <h3 class="mb-2 text-sm font-medium text-gray-500 dark:text-dark-400">
                 {{ t('setup.ready.redis') }}
               </h3>
@@ -380,7 +350,7 @@
               </p>
             </div>
 
-            <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-700">
+            <div class="rounded-lg bg-gray-50 p-4 dark:bg-dark-700">
               <h3 class="mb-2 text-sm font-medium text-gray-500 dark:text-dark-400">
                 {{ t('setup.ready.adminEmail') }}
               </h3>
@@ -392,7 +362,8 @@
         <!-- Error Message -->
         <div
           v-if="errorMessage"
-          class="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 dark:border-red-800/50 dark:bg-red-900/20"
+          role="alert"
+          class="mt-6 rounded-lg border border-red-200 bg-red-50 p-4 dark:border-red-800/50 dark:bg-red-900/20"
         >
           <div class="flex items-start gap-3">
             <Icon name="exclamationCircle" size="md" class="flex-shrink-0 text-red-500" />
@@ -403,7 +374,8 @@
         <!-- Success Message -->
         <div
           v-if="installSuccess"
-          class="mt-6 rounded-xl border border-green-200 bg-green-50 p-4 dark:border-green-800/50 dark:bg-green-900/20"
+          role="status"
+          class="mt-6 rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800/50 dark:bg-green-900/20"
         >
           <div class="flex items-start gap-3">
             <svg
@@ -443,7 +415,7 @@
         </div>
 
         <!-- Navigation Buttons -->
-        <div class="mt-8 flex justify-between">
+        <div class="mt-8 flex flex-wrap justify-between gap-3">
           <button
             v-if="currentStep > 0 && !installSuccess"
             @click="currentStep--"
@@ -495,7 +467,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -684,3 +656,20 @@ async function waitForServiceRestart() {
   errorMessage.value = t('setup.status.timeout')
 }
 </script>
+
+<style scoped>
+.setup-page {
+  background: var(--wn-paper);
+  color: var(--wn-ink);
+  overflow-wrap: anywhere;
+}
+
+.setup-page h1 {
+  font-family: var(--wn-display);
+}
+
+.setup-content {
+  background: var(--wn-surface);
+  border-color: var(--wn-rule);
+}
+</style>

@@ -1,9 +1,9 @@
 <template>
-  <div class="min-h-screen bg-gray-50 px-4 py-10 dark:bg-dark-900">
-    <div class="mx-auto max-w-2xl">
-      <div v-if="isProcessing" class="card p-6 text-center">
+  <main class="oauth-page flex min-h-screen items-center px-5 py-10">
+    <div class="mx-auto min-w-0 max-w-lg flex-1">
+      <div v-if="isProcessing" class="text-center" role="status">
         <div class="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"></div>
-        <h1 class="mt-4 text-lg font-semibold text-gray-900 dark:text-white">
+        <h1 class="mt-4 text-2xl font-semibold sm:text-3xl">
           {{ t('auth.oauth.callbackTitle') }}
         </h1>
         <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -11,8 +11,8 @@
         </p>
       </div>
 
-      <div v-else-if="needsRegistrationCompletion" class="card p-6">
-        <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
+      <div v-else-if="needsRegistrationCompletion">
+        <h1 class="text-2xl font-semibold sm:text-3xl">
           {{ t('auth.oidc.callbackTitle', { providerName }) }}
         </h1>
         <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -21,8 +21,9 @@
 
         <div class="mt-6 space-y-4">
           <div>
-            <label class="input-label">{{ t('auth.emailLabel') }}</label>
+            <label for="oauth-emailLabel" class="input-label">{{ t('auth.emailLabel') }}</label>
             <input
+              id="oauth-emailLabel"
               class="input w-full"
               type="email"
               :value="registrationEmail"
@@ -31,8 +32,9 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('auth.passwordLabel') }}</label>
+            <label for="oauth-passwordLabel" class="input-label">{{ t('auth.passwordLabel') }}</label>
             <input
+              id="oauth-passwordLabel"
               v-model="password"
               type="password"
               class="input w-full"
@@ -43,8 +45,9 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('auth.confirmPassword') }}</label>
+            <label for="oauth-confirmPassword" class="input-label">{{ t('auth.confirmPassword') }}</label>
             <input
+              id="oauth-confirmPassword"
               v-model="confirmPassword"
               type="password"
               class="input w-full"
@@ -55,8 +58,9 @@
             />
           </div>
           <div v-if="invitationRequired">
-            <label class="input-label">{{ t('auth.invitationCodeLabel') }}</label>
+            <label for="oauth-invitationCodeLabel" class="input-label">{{ t('auth.invitationCodeLabel') }}</label>
             <input
+              id="oauth-invitationCodeLabel"
               v-model="invitationCode"
               type="text"
               class="input w-full"
@@ -79,8 +83,8 @@
         </div>
       </div>
 
-      <div v-else-if="invalidCallback" class="card p-6 text-center">
-        <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
+      <div v-else-if="invalidCallback" class="text-center" role="status">
+        <h1 class="text-2xl font-semibold sm:text-3xl">
           {{ t('auth.oauth.invalidCallbackTitle') }}
         </h1>
         <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -91,8 +95,8 @@
         </button>
       </div>
 
-      <div v-else class="card p-6">
-        <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
+      <div v-else>
+        <h1 class="text-2xl font-semibold sm:text-3xl">
           {{ t('auth.oauth.callbackTitle') }}
         </h1>
         <p class="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -101,21 +105,21 @@
 
         <div class="mt-6 space-y-4">
           <div>
-            <label class="input-label">{{ t('auth.oauth.code') }}</label>
+            <label for="oauth-code" class="input-label">{{ t('auth.oauth.code') }}</label>
             <div class="flex gap-2">
-              <input class="input flex-1 font-mono text-sm" :value="code" readonly />
-              <button class="btn btn-secondary" type="button" :disabled="!code" @click="copy(code)">
+              <input id="oauth-code" class="input min-w-0 flex-1 font-mono text-sm" :value="code" readonly />
+              <button class="btn btn-secondary shrink-0" type="button" :disabled="!code" @click="copy(code)">
                 {{ t('common.copy') }}
               </button>
             </div>
           </div>
 
           <div>
-            <label class="input-label">{{ t('auth.oauth.state') }}</label>
+            <label for="oauth-state" class="input-label">{{ t('auth.oauth.state') }}</label>
             <div class="flex gap-2">
-              <input class="input flex-1 font-mono text-sm" :value="state" readonly />
+              <input id="oauth-state" class="input min-w-0 flex-1 font-mono text-sm" :value="state" readonly />
               <button
-                class="btn btn-secondary"
+                class="btn btn-secondary shrink-0"
                 type="button"
                 :disabled="!state"
                 @click="copy(state)"
@@ -126,11 +130,11 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('auth.oauth.fullUrl') }}</label>
+            <label for="oauth-fullUrl" class="input-label">{{ t('auth.oauth.fullUrl') }}</label>
             <div class="flex gap-2">
-              <input class="input flex-1 font-mono text-xs" :value="fullUrl" readonly />
+              <input id="oauth-fullUrl" class="input min-w-0 flex-1 font-mono text-xs" :value="fullUrl" readonly />
               <button
-                class="btn btn-secondary"
+                class="btn btn-secondary shrink-0"
                 type="button"
                 :disabled="!fullUrl"
                 @click="copy(fullUrl)"
@@ -142,7 +146,7 @@
         </div>
       </div>
     </div>
-  </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -411,3 +415,15 @@ const copy = (value: string) => {
   copyToClipboard(value)
 }
 </script>
+
+<style scoped>
+.oauth-page {
+  color: var(--wn-ink);
+  background: var(--wn-paper);
+  overflow-wrap: anywhere;
+}
+
+.oauth-page h1 {
+  font-family: var(--wn-display);
+}
+</style>

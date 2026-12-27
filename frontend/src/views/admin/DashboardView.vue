@@ -1,48 +1,62 @@
 <template>
   <AppLayout>
-    <div class="admin-dashboard space-y-8">
-      <div v-if="loading && !stats" class="dashboard-skeleton" aria-label="Loading dashboard">
-        <div class="h-28 animate-pulse rounded-lg bg-gray-200/70 dark:bg-dark-800"></div>
+    <div class="admin-dashboard min-w-0 space-y-4">
+      <div v-if="loading && !stats" class="space-y-4" role="status" :aria-label="t('common.loading')">
+        <div class="h-10 animate-pulse rounded-lg bg-gray-200/70 dark:bg-dark-800"></div>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div v-for="index in 8" :key="index" class="h-40 animate-pulse rounded-lg bg-gray-200/70 dark:bg-dark-800"></div>
+          <div v-for="index in 8" :key="index" class="h-28 animate-pulse rounded-lg bg-gray-200/70 dark:bg-dark-800"></div>
         </div>
       </div>
 
       <template v-else-if="stats">
-        <div class="dashboard-topbar">
+        <!-- 按权限显示快捷入口，避免隐藏批量生图功能后留下空白栅格。 -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <nav class="grid w-full min-w-0 grid-cols-2 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center" :aria-label="t('admin.dashboard.quickActions')">
+            <button
+              v-for="action in quickActions"
+              v-show="!action.requiresBatchImage || canUseBatchImage"
+              :key="action.path"
+              type="button"
+              class="btn btn-ghost justify-start px-2"
+              :title="t(action.descriptionKey)"
+              @click="router.push(action.path)"
+            >
+              <Icon :name="action.icon" size="sm" />
+              {{ t(action.labelKey) }}
+            </button>
+          </nav>
           <div class="flex min-w-0 flex-wrap items-center gap-2.5">
-            <span class="dashboard-status" :class="stats.stats_stale ? 'is-stale' : 'is-live'">
-              <span class="dashboard-status__dot"></span>
+            <span class="inline-flex items-center gap-1.5 text-xs font-medium" :class="stats.stats_stale ? 'text-amber-700 dark:text-amber-300' : 'text-primary-600 dark:text-primary-400'">
+              <span class="h-1.5 w-1.5 rounded-full bg-current"></span>
               {{ stats.stats_stale ? t('admin.dashboard.dataStale') : t('admin.dashboard.dataLive') }}
             </span>
             <span class="text-xs text-gray-500 dark:text-dark-300">
               {{ t('admin.dashboard.updatedAt', { time: statsUpdatedText }) }}
             </span>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              :disabled="loading || chartsLoading"
+              :title="t('admin.dashboard.refreshAll')"
+              @click="loadDashboardStats"
+            >
+              <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading || chartsLoading }" />
+              <span>{{ t('admin.dashboard.refreshAll') }}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            class="dashboard-refresh"
-            :disabled="loading || chartsLoading"
-            :title="t('admin.dashboard.refreshAll')"
-            @click="loadDashboardStats"
-          >
-            <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading || chartsLoading }" />
-            <span>{{ t('admin.dashboard.refreshAll') }}</span>
-          </button>
         </div>
 
         <section aria-labelledby="admin-primary-metrics">
-          <div class="dashboard-section-heading">
+          <div class="sr-only">
             <h2 id="admin-primary-metrics">{{ t('admin.dashboard.primaryMetrics') }}</h2>
             <p>{{ t('admin.dashboard.primaryMetricsDesc') }}</p>
           </div>
 
-          <div class="dashboard-metrics-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="dashboard-metrics-grid grid grid-cols-2 md:grid-cols-4">
             <DashboardMetricCard
               :label="t('admin.dashboard.todayRequests')"
               :value="formatNumber(stats.today_requests)"
-              icon="chart"
-              tone="teal"
+              featured
               :help="t('admin.dashboard.todayRequestsHelp')"
             >
               {{ t('admin.dashboard.totalRequests') }}: {{ formatNumber(stats.total_requests) }}
@@ -50,8 +64,6 @@
 
             <DashboardMetricCard
               :label="t('admin.dashboard.todayActualSpend')"
-              icon="dollar"
-              tone="amber"
             >
               <template #value>${{ formatCost(stats.today_actual_cost) }}</template>
               <template #help>
@@ -60,7 +72,7 @@
                 <p class="mt-1 text-gray-200">{{ t('admin.dashboard.costHelpAccount') }}</p>
                 <p class="mt-1 text-gray-200">{{ t('admin.dashboard.costHelpStandard') }}</p>
               </template>
-              <span class="metric-detail metric-detail--amber">
+              <span class="metric-detail">
                 {{ t('admin.dashboard.accountCost') }} ${{ formatCost(stats.today_account_cost) }}
               </span>
               <span class="metric-divider">/</span>
@@ -69,8 +81,6 @@
 
             <DashboardMetricCard
               :label="t('admin.dashboard.performance')"
-              icon="bolt"
-              tone="teal"
             >
               <template #value>
                 <span>{{ formatTokens(stats.rpm) }}</span>
@@ -83,14 +93,12 @@
                 <p class="mt-1 text-gray-200">{{ t('admin.dashboard.tpmHelp') }}</p>
                 <p class="mt-2 text-primary-200">{{ t('admin.dashboard.performanceWindowHelp') }}</p>
               </template>
-              <span class="metric-detail metric-detail--violet">{{ formatTokens(stats.tpm) }} TPM</span>
+              <span class="metric-detail">{{ formatTokens(stats.tpm) }} TPM</span>
             </DashboardMetricCard>
 
             <DashboardMetricCard
               :label="t('admin.dashboard.avgResponse')"
               :value="formatDuration(stats.average_duration_ms)"
-              icon="clock"
-              tone="slate"
               :help="t('admin.dashboard.avgResponseHelp')"
             >
               {{ formatNumber(stats.active_users) }} {{ t('admin.dashboard.activeUsers') }}
@@ -99,27 +107,23 @@
         </section>
 
         <section aria-labelledby="admin-system-health">
-          <div class="dashboard-section-heading">
+          <div class="sr-only">
             <h2 id="admin-system-health">{{ t('admin.dashboard.systemHealth') }}</h2>
             <p>{{ t('admin.dashboard.systemHealthDesc') }}</p>
           </div>
 
-          <div class="dashboard-metrics-grid dashboard-metrics-grid--compact grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+          <div class="dashboard-metrics-grid dashboard-metrics-grid--compact grid grid-cols-2 md:grid-cols-4">
             <DashboardMetricCard
               :label="t('admin.dashboard.apiKeys')"
               :value="formatNumber(stats.total_api_keys)"
-              icon="key"
-              tone="slate"
               :help="t('admin.dashboard.apiKeysHelp')"
             >
-              <span class="metric-detail metric-detail--ok">{{ stats.active_api_keys }} {{ t('common.active') }}</span>
+              <span class="metric-detail">{{ stats.active_api_keys }} {{ t('common.active') }}</span>
             </DashboardMetricCard>
 
             <DashboardMetricCard
               :label="t('admin.dashboard.accounts')"
               :value="formatNumber(stats.total_accounts)"
-              icon="server"
-              tone="slate"
               :help="t('admin.dashboard.accountsHelp')"
             >
               <template #status>
@@ -128,7 +132,7 @@
                 </span>
                 <span v-else class="metric-status metric-status--ok">{{ t('admin.dashboard.healthy') }}</span>
               </template>
-              <span class="metric-detail metric-detail--ok">{{ stats.normal_accounts }} {{ t('common.active') }}</span>
+              <span class="metric-detail">{{ stats.normal_accounts }} {{ t('common.active') }}</span>
               <span v-if="stats.ratelimit_accounts > 0" class="ml-2 text-amber-600 dark:text-amber-400">
                 {{ stats.ratelimit_accounts }} {{ t('admin.dashboard.rateLimited') }}
               </span>
@@ -137,19 +141,15 @@
             <DashboardMetricCard
               :label="t('admin.dashboard.users')"
               :value="formatNumber(stats.total_users)"
-              icon="users"
-              tone="slate"
               :help="t('admin.dashboard.usersHelp')"
             >
-              <span class="metric-detail metric-detail--ok">+{{ stats.today_new_users }} {{ t('admin.dashboard.newToday') }}</span>
+              <span class="metric-detail">+{{ stats.today_new_users }} {{ t('admin.dashboard.newToday') }}</span>
               <span class="ml-2">{{ stats.hourly_active_users }} {{ t('admin.dashboard.activeThisHour') }}</span>
             </DashboardMetricCard>
 
             <DashboardMetricCard
               :label="t('admin.dashboard.totalTokens')"
               :value="formatTokens(stats.total_tokens)"
-              icon="database"
-              tone="slate"
               :help="t('admin.dashboard.totalTokensHelp')"
             >
               <span>{{ t('admin.dashboard.todayTokens') }} {{ formatTokens(stats.today_tokens) }}</span>
@@ -159,54 +159,30 @@
           </div>
         </section>
 
-        <section class="dashboard-action-band" aria-labelledby="admin-quick-actions">
-          <div class="dashboard-section-heading mb-4">
-            <h2 id="admin-quick-actions">{{ t('admin.dashboard.quickActions') }}</h2>
-            <p>{{ t('admin.dashboard.quickActionsDesc') }}</p>
-          </div>
-          <div class="dashboard-actions-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5">
-            <button
-              v-for="action in quickActions"
-              :key="action.path"
-              v-show="!action.requiresBatchImage || canUseBatchImage"
-              type="button"
-              class="dashboard-action"
-              @click="router.push(action.path)"
-            >
-              <span class="dashboard-action__icon"><Icon :name="action.icon" size="md" :stroke-width="2" /></span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm font-semibold text-gray-900 dark:text-white">{{ t(action.labelKey) }}</span>
-                <span class="mt-0.5 block text-xs leading-5 text-gray-500 dark:text-dark-300">{{ t(action.descriptionKey) }}</span>
-              </span>
-              <Icon name="chevronRight" size="sm" class="shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5" />
-            </button>
-          </div>
-        </section>
-
-        <section class="space-y-5" aria-labelledby="admin-analytics">
+        <section class="min-w-0 space-y-4" aria-labelledby="admin-analytics">
           <div class="dashboard-section-heading">
             <h2 id="admin-analytics">{{ t('admin.dashboard.analyticsTitle') }}</h2>
             <p>{{ t('admin.dashboard.analyticsDesc') }}</p>
           </div>
 
-          <div class="dashboard-toolbar">
-            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-              <span class="dashboard-toolbar__label">{{ t('admin.dashboard.timeRange') }}</span>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex min-w-fit flex-wrap items-center gap-3">
+              <span class="sr-only text-sm text-gray-600 dark:text-dark-300 sm:not-sr-only">{{ t('admin.dashboard.timeRange') }}</span>
               <DateRangePicker
                 v-model:start-date="startDate"
                 v-model:end-date="endDate"
                 @change="onDateRangeChange"
               />
-              <span class="dashboard-range-chip">{{ startDate }} - {{ endDate }}</span>
             </div>
             <div class="flex items-center gap-2">
-              <span class="dashboard-toolbar__label hidden sm:inline">{{ t('admin.dashboard.granularity') }}</span>
-              <div class="w-28">
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+              <span class="hidden text-sm text-gray-600 dark:text-dark-300 sm:inline">{{ t('admin.dashboard.granularity') }}</span>
+              <div class="w-24 sm:w-28">
+                <Select v-model="granularity" :aria-label="t('admin.dashboard.granularity')" :options="granularityOptions" @change="loadChartData" />
               </div>
               <button
                 type="button"
-                class="dashboard-icon-button"
+                class="btn btn-secondary btn-icon"
+                :aria-label="t('common.refresh')"
                 :disabled="chartsLoading"
                 :title="t('common.refresh')"
                 @click="loadChartData"
@@ -216,7 +192,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-1 gap-5 xl:grid-cols-2">
+          <div class="grid grid-cols-1 gap-4 xl:grid-cols-2">
             <ModelDistributionChart
               :model-stats="modelStats"
               :enable-ranking-view="true"
@@ -234,13 +210,13 @@
             <TokenUsageTrend :trend-data="trendData" :loading="chartsLoading" />
           </div>
 
-          <div class="dashboard-chart-panel">
+          <div class="card min-w-0 p-4">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.dashboard.userUsageTrend') }}</h3>
                 <p class="mt-1 text-xs text-gray-500 dark:text-dark-300">{{ t('admin.dashboard.userUsageTrendDesc') }}</p>
               </div>
-              <span class="dashboard-range-chip">TOP 12</span>
+              <span class="text-xs text-gray-500 dark:text-dark-400">Top {{ rankingLimit }}</span>
             </div>
             <div class="h-72">
               <div v-if="userTrendLoading" class="flex h-full items-center justify-center"><LoadingSpinner size="md" /></div>
@@ -380,8 +356,8 @@ const isDarkMode = ref(document.documentElement.classList.contains('dark'))
 
 // Chart colors
 const chartColors = computed(() => ({
-  text: isDarkMode.value ? '#e5e7eb' : '#374151',
-  grid: isDarkMode.value ? '#374151' : '#e5e7eb'
+  text: isDarkMode.value ? '#c8d2d6' : '#45525a',
+  grid: isDarkMode.value ? '#343b40' : '#e3e7ea'
 }))
 
 const statsUpdatedText = computed(() => {
@@ -433,13 +409,11 @@ const lineOptions = computed(() => ({
   },
   scales: {
     x: {
-      grid: {
-        color: chartColors.value.grid
-      },
+      grid: { display: false },
       ticks: {
         color: chartColors.value.text,
         font: {
-          size: 10
+          size: 11
         }
       }
     },
@@ -450,8 +424,9 @@ const lineOptions = computed(() => ({
       ticks: {
         color: chartColors.value.text,
         font: {
-          size: 10
+          size: 11
         },
+        maxTicksLimit: 6,
         callback: (value: string | number) => formatTokens(Number(value))
       }
     }
@@ -490,28 +465,22 @@ const userTrendChartData = computed(() => {
   })
 
   const sortedDates = Array.from(allDates).sort()
-  const colors = [
-    '#3b82f6',
-    '#10b981',
-    '#f59e0b',
-    '#ef4444',
-    '#8b5cf6',
-    '#ec4899',
-    '#14b8a6',
-    '#f97316',
-    '#6366f1',
-    '#84cc16',
-    '#06b6d4',
-    '#a855f7'
-  ]
-
+  // 颜色与线型组合区分用户，最多十二条线也不需要重复同一组样式。
+  const colors = isDarkMode.value
+    ? ['#62cce3', '#b3bdc8', '#7899b9', '#60aaa3']
+    : ['#057b96', '#33414a', '#6787a7', '#518c87']
+  const patterns = [[], [7, 4], [2, 3]]
   const datasets = Array.from(userGroups.values()).map((group, idx) => ({
     label: group.name,
     data: sortedDates.map((date) => group.data.get(date) || 0),
     borderColor: colors[idx % colors.length],
-    backgroundColor: `${colors[idx % colors.length]}20`,
+    borderDash: patterns[Math.floor(idx / colors.length) % patterns.length],
+    backgroundColor: colors[idx % colors.length],
+    borderWidth: 2,
+    pointRadius: sortedDates.length === 1 ? 3 : 0,
+    pointHoverRadius: 4,
     fill: false,
-    tension: 0.3
+    tension: 0
   }))
 
   return {
@@ -727,245 +696,45 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.dashboard-topbar {
-  display: flex;
-  min-height: 2.75rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-  padding: 0 0.1rem 0.85rem;
-}
-
-.dashboard-status,
-.metric-status,
-.dashboard-range-chip {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.68);
-  padding: 0.25rem 0.55rem;
-  color: #475569;
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.dashboard-status__dot {
-  width: 0.42rem;
-  height: 0.42rem;
-  margin-right: 0.4rem;
-  border-radius: 50%;
-  background: currentColor;
-  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent);
-}
-
-.dashboard-status.is-live { color: #0f766e; }
-.dashboard-status.is-stale { color: #b45309; }
-
-.dashboard-refresh,
-.dashboard-icon-button {
-  display: inline-flex;
-  min-height: 2.5rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.7);
-  padding: 0.55rem 0.85rem;
-  color: #334155;
-  font-size: 0.8rem;
-  font-weight: 600;
-  transition: transform 180ms ease, background-color 180ms ease, opacity 180ms ease;
-}
-
-.dashboard-refresh:hover:not(:disabled),
-.dashboard-icon-button:hover:not(:disabled) {
-  border-color: rgba(13, 148, 136, 0.28);
-  background: rgba(240, 253, 250, 0.82);
-  color: #0f766e;
-}
-
-.dashboard-refresh:disabled,
-.dashboard-icon-button:disabled { cursor: not-allowed; opacity: 0.55; }
-.dashboard-icon-button { width: 2.5rem; padding: 0; }
-
 .dashboard-section-heading {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  @apply mb-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1;
 }
 
-.dashboard-section-heading h2 {
-  color: #0f172a;
-  font-size: 1.05rem;
-  font-weight: 700;
+.dashboard-section-heading h2,
+.dashboard-error h2 {
+  @apply text-base font-semibold;
+  color: var(--wn-ink);
 }
 
-.dashboard-section-heading > p {
-  max-width: 34rem;
-  color: #64748b;
-  font-size: 0.78rem;
-  line-height: 1.55;
-  text-align: right;
+.dashboard-section-heading p {
+  @apply text-xs leading-5;
+  color: var(--wn-muted);
 }
 
-.metric-divider { margin-inline: 0.35rem; color: #cbd5e1; }
-.metric-detail { font-weight: 600; }
-.metric-detail--ok { color: #0f766e; }
-.metric-detail--amber { color: #b45309; }
-.metric-detail--violet { color: #7c3aed; }
-.metric-status { background: rgba(248, 250, 252, 0.9); }
-.metric-status--ok { border-color: rgba(13, 148, 136, 0.2); color: #0f766e; }
-.metric-status--danger { border-color: rgba(225, 29, 72, 0.22); color: #be123c; }
-
-.dashboard-action-band {
-  padding-block: 0.25rem;
+.metric-divider {
+  margin-inline: 0.375rem;
+  color: var(--wn-muted);
 }
 
-.dashboard-actions-grid {
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  background: rgba(148, 163, 184, 0.22);
+.metric-detail {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-.dashboard-action {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 0.75rem;
-  border: 0;
-  border-radius: 0;
-  background: rgba(255, 255, 255, 0.94);
-  padding: 0.95rem 1rem;
-  text-align: left;
-  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+.metric-status--ok {
+  color: var(--wn-muted);
 }
 
-.dashboard-action:hover {
-  background: rgba(240, 253, 250, 0.92);
+.metric-status {
+  @apply text-xs font-medium;
 }
 
-.dashboard-action__icon {
-  display: flex;
-  width: 1.5rem;
-  height: 1.5rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  color: #0f766e;
-}
-
-.dashboard-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.68);
-  padding: 0.75rem;
-  backdrop-filter: blur(12px);
-}
-
-.dashboard-toolbar__label {
-  color: #475569;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.dashboard-chart-panel {
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.78);
-  padding: 1rem;
-  box-shadow: 0 14px 38px -32px rgba(15, 23, 42, 0.38);
+.metric-status--danger {
+  @apply text-red-700 dark:text-red-400;
 }
 
 .dashboard-error {
-  display: flex;
-  min-height: 22rem;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  color: #64748b;
-  text-align: center;
-}
-
-.dashboard-error h2 { color: #0f172a; font-size: 1.1rem; font-weight: 700; }
-
-:global(.dark .dashboard-status),
-:global(.dark .metric-status),
-:global(.dark .dashboard-range-chip) {
-  border-color: rgba(148, 163, 184, 0.16);
-  background: rgba(15, 23, 42, 0.78);
-}
-
-:global(.dark .dashboard-section-heading h2),
-:global(.dark .dashboard-error h2) { color: #f8fafc; }
-:global(.dark .dashboard-section-heading > p) { color: #94a3b8; }
-:global(.dark .metric-detail--ok) { color: #5eead4; }
-:global(.dark .metric-detail--amber) { color: #fbbf24; }
-:global(.dark .metric-detail--violet) { color: #c4b5fd; }
-
-:global(.dark .dashboard-action),
-:global(.dark .dashboard-toolbar),
-:global(.dark .dashboard-chart-panel) {
-  border-color: rgba(148, 163, 184, 0.12);
-  background: rgba(6, 10, 20, 0.86);
-}
-
-:global(.dark .dashboard-topbar) {
-  border-color: rgba(148, 163, 184, 0.12);
-}
-
-:global(.dark .dashboard-refresh),
-:global(.dark .dashboard-icon-button) {
-  border-color: rgba(148, 163, 184, 0.14);
-  background: rgba(15, 23, 42, 0.7);
-  color: #cbd5e1;
-}
-
-:global(.dark .dashboard-actions-grid) {
-  border-color: rgba(148, 163, 184, 0.12);
-  background: rgba(148, 163, 184, 0.12);
-}
-
-:global(.dark .dashboard-action:hover) {
-  background: rgba(13, 148, 136, 0.08);
-}
-
-:global(.dark .dashboard-toolbar__label) { color: #cbd5e1; }
-
-@media (max-width: 767px) {
-  .dashboard-section-heading,
-  .dashboard-toolbar {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .dashboard-section-heading > p { text-align: left; }
-  .dashboard-range-chip { display: none; }
-
-  .dashboard-topbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dashboard-refresh,
-  .dashboard-icon-button,
-  .dashboard-action { transition: none; }
-  .dashboard-refresh:hover,
-  .dashboard-icon-button:hover,
-  .dashboard-action:hover { transform: none; }
+  @apply flex min-h-80 flex-col items-center justify-center gap-3 text-center;
+  color: var(--wn-muted);
 }
 </style>

@@ -177,6 +177,7 @@ describe('KeyUsageView daily detail', () => {
     const wrapper = mount(KeyUsageView, {
       global: {
         stubs: {
+          PublicHeader: true,
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true,
           Icon: true,
@@ -221,6 +222,7 @@ describe('KeyUsageView daily detail', () => {
     const wrapper = mount(KeyUsageView, {
       global: {
         stubs: {
+          PublicHeader: true,
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true,
           Icon: true,
@@ -275,6 +277,7 @@ describe('KeyUsageView subscription feature flag', () => {
     const wrapper = mount(KeyUsageView, {
       global: {
         stubs: {
+          PublicHeader: true,
           RouterLink: { template: '<a><slot /></a>' },
           LocaleSwitcher: true,
           Icon: true,
@@ -287,6 +290,19 @@ describe('KeyUsageView subscription feature flag', () => {
     await nextTick()
     return wrapper
   }
+
+  it('clears prior usage while editing a different key and keeps keys out of the URL', async () => {
+    const wrapper = await mountAndQuery()
+    const input = wrapper.get('.key-field input')
+    expect(input.attributes('type')).toBe('password')
+    expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).not.toContain('sk-test-key')
+    expect(wrapper.find('.usage-results').exists()).toBe(true)
+    await input.setValue('sk-second-key')
+    expect(wrapper.find('.usage-results').exists()).toBe(false)
+    expect(wrapper.find('.date-range').exists()).toBe(false)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
 
   it('labels the wallet row "Subscription Type" while subscriptions are enabled', async () => {
     const wrapper = await mountAndQuery()

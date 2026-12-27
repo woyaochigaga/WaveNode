@@ -38,6 +38,11 @@ func TestRouteHTML(t *testing.T) {
 	assert.Contains(t, public, `href="https://api.wavenode.org/model-plaza"`)
 	assert.Contains(t, public, `<title>模型广场 - WaveNode</title>`)
 	assert.NotContains(t, public, "WaveNode 首页")
+
+	products := string(routeHTML(template, "/products"))
+	assert.Contains(t, products, `name="robots" content="index,follow"`)
+	assert.Contains(t, products, `href="https://api.wavenode.org/products"`)
+	assert.Contains(t, products, `<title>AI API 中转站 - WaveNode</title>`)
 }
 
 func TestGuideAssets(t *testing.T) {

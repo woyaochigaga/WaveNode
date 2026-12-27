@@ -1,13 +1,11 @@
 <template>
-  <div class="min-h-screen bg-gray-50 text-gray-900 dark:bg-dark-950 dark:text-white">
-    <header class="border-b border-gray-200 bg-white/95 dark:border-dark-800 dark:bg-dark-900/95">
-      <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+  <div class="legal-page min-h-screen">
+    <header>
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-8">
         <RouterLink to="/home" class="flex min-w-0 items-center gap-3">
           <template v-if="settings">
-            <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200 dark:bg-dark-800 dark:ring-dark-700">
-              <img :src="siteLogo || '/wave-logo.svg'" alt="Logo" class="h-full w-full object-contain" />
-            </span>
-            <span class="truncate text-base font-semibold text-gray-950 dark:text-white">
+            <img :src="siteLogo || '/wave-logo.svg'" alt="" width="36" height="36" class="h-9 w-9 shrink-0 object-contain" />
+            <span class="legal-brand truncate text-2xl font-semibold">
               {{ siteName }}
             </span>
           </template>
@@ -18,15 +16,16 @@
         </RouterLink>
         <RouterLink
           to="/login"
-          class="inline-flex flex-shrink-0 items-center justify-center rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary-600/20 transition hover:bg-primary-700"
+          class="btn btn-primary shrink-0"
         >
           {{ t('home.login') }}
         </RouterLink>
       </div>
     </header>
 
-    <main class="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:py-10">
-      <div v-if="loading" class="flex min-h-[320px] items-center justify-center">
+    <main class="mx-auto max-w-3xl px-5 pb-24 pt-8 sm:px-8 lg:pt-16">
+      <div v-if="loading" role="status" class="flex min-h-[320px] items-center justify-center">
+        <span class="sr-only">{{ t('common.loading') }}</span>
         <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>
       </div>
 
@@ -56,22 +55,18 @@
       </section>
 
       <article v-else>
-        <div class="mb-8 border-b border-gray-200 pb-6 dark:border-dark-700">
-          <div class="flex items-start gap-4">
-            <span class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md bg-primary-50 text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
-              <Icon :name="documentIcon" size="md" />
-            </span>
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-primary-700 dark:text-primary-300">{{ documentTypeLabel }}</p>
-              <h1 class="mt-2 break-words text-2xl font-bold tracking-normal text-gray-950 dark:text-white sm:text-3xl">
-                {{ currentDocument.title }}
-              </h1>
-              <p v-if="updatedAt" class="mt-3 text-sm text-gray-500 dark:text-dark-400">
-                {{ t('legal.updatedAt', { date: updatedAt }) }}
-              </p>
-            </div>
-          </div>
-        </div>
+        <header class="mb-10">
+          <p class="flex items-center gap-2 text-sm font-medium text-primary-700 dark:text-primary-300">
+            <Icon :name="documentIcon" size="sm" />
+            {{ documentTypeLabel }}
+          </p>
+          <h1 class="mt-3 break-words text-3xl font-semibold sm:text-4xl">
+            {{ currentDocument.title }}
+          </h1>
+          <p v-if="updatedAt" class="mt-3 text-sm text-gray-500 dark:text-dark-400">
+            {{ t('legal.updatedAt', { date: updatedAt }) }}
+          </p>
+        </header>
 
         <div
           v-if="hasContent"
@@ -168,8 +163,20 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.legal-page {
+  background: var(--wn-paper);
+  color: var(--wn-ink);
+}
+
+.legal-brand,
+.legal-page h1,
+.legal-document-content :deep(h1),
+.legal-document-content :deep(h2) {
+  font-family: var(--wn-display);
+}
+
 .legal-document-content {
-  line-height: 1.75;
+  line-height: 1.85;
   overflow-wrap: anywhere;
   color: inherit;
 }

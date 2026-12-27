@@ -124,6 +124,11 @@ export default defineConfig(({ mode }) => {
          */
         manualChunks(id: string) {
           if (id.includes('node_modules')) {
+            // 动画只在画廊交互或书桌进入视口时加载，避免合入全站公共包。
+            if (id.includes('/gsap/')) {
+              return 'home-motion'
+            }
+
             // 简繁转换字典仅在用户切换到繁体中文时下载。
             if (id.includes('/opencc-js/')) {
               return 'locale-opencc'

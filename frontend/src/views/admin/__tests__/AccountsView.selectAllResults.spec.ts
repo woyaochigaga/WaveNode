@@ -187,7 +187,7 @@ describe('admin AccountsView select all filtered results', () => {
     expect(wrapper.findAll<HTMLInputElement>('[data-test="data-table"] input').map(input => input.element.checked))
       .toEqual([1, 2, 3].map(id => expectedIds.includes(id)))
     if (result.failed > 0) {
-      expect(showError).toHaveBeenCalledWith('admin.accounts.bulkActions.partialSuccess')
+      expect(showError).toHaveBeenCalledWith('admin.accounts.bulkActions.refreshPartialSuccess')
       await wrapper.get('[data-test="refresh-token"]').trigger('click')
       await flushPromises()
       expect(batchRefresh).toHaveBeenLastCalledWith(expectedIds)

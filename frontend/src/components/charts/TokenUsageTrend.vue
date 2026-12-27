@@ -1,11 +1,10 @@
 <template>
-  <article class="trend-panel">
+  <article class="card min-w-0 p-4 sm:p-5">
     <div class="mb-5 flex items-start justify-between gap-3">
       <div>
-        <h3>{{ t('dashboard.tokenUsageTrend') }}</h3>
-        <p>{{ t('dashboard.tokenUsageTrendDesc') }}</p>
+        <h3 class="text-base font-semibold">{{ t('dashboard.tokenUsageTrend') }}</h3>
+        <p class="mt-1 text-xs text-gray-500 dark:text-dark-300">{{ t('dashboard.tokenUsageTrendDesc') }}</p>
       </div>
-      <span class="trend-count">{{ t('dashboard.dataPoints', { count: trendData.length }) }}</span>
     </div>
     <div v-if="loading" class="flex h-64 items-center justify-center">
       <LoadingSpinner />
@@ -17,7 +16,6 @@
       v-else
       class="flex h-64 flex-col items-center justify-center text-center"
     >
-      <span class="trend-empty"><Icon name="chart" size="lg" /></span>
       <p class="mt-3 text-sm font-semibold text-gray-800 dark:text-gray-200">{{ t('dashboard.noDataAvailable') }}</p>
       <p class="mt-1 text-xs text-gray-500 dark:text-dark-300">{{ t('dashboard.noChartDataHint') }}</p>
     </div>
@@ -35,12 +33,10 @@ import {
   LineElement,
   Title,
   Tooltip,
-  Legend,
-  Filler
+  Legend
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
-import Icon from '@/components/icons/Icon.vue'
 import type { TrendDataPoint } from '@/types'
 
 ChartJS.register(
@@ -50,8 +46,7 @@ ChartJS.register(
   LineElement,
   Title,
   Tooltip,
-  Legend,
-  Filler
+  Legend
 )
 
 const { t } = useI18n()
@@ -79,11 +74,11 @@ onBeforeUnmount(() => {
 const chartColors = computed(() => ({
   text: isDarkMode.value ? '#e5e7eb' : '#374151',
   grid: isDarkMode.value ? 'rgba(148, 163, 184, 0.14)' : 'rgba(148, 163, 184, 0.22)',
-  input: '#2563eb',
-  output: '#0f766e',
-  cacheCreation: '#d97706',
-  cacheRead: '#0891b2',
-  cacheHitRate: '#7c3aed'
+  input: isDarkMode.value ? '#58d4ee' : '#017692',
+  output: isDarkMode.value ? '#e2ecf0' : '#33414a',
+  cacheCreation: isDarkMode.value ? '#86a4c5' : '#6686a7',
+  cacheRead: isDarkMode.value ? '#60aaa3' : '#518c87',
+  cacheHitRate: isDarkMode.value ? '#94a3b8' : '#546070'
 }))
 
 const chartData = computed(() => {
@@ -93,51 +88,51 @@ const chartData = computed(() => {
     labels: props.trendData.map((d) => d.date),
     datasets: [
       {
-        label: 'Input',
+        label: t('dashboard.input'),
         data: props.trendData.map((d) => d.input_tokens),
         borderColor: chartColors.value.input,
         backgroundColor: `${chartColors.value.input}20`,
-        fill: true,
-        tension: 0.35,
-        pointRadius: 0,
+        fill: false,
+        tension: 0,
+        pointRadius: props.trendData.length === 1 ? 3 : 0,
         pointHoverRadius: 4,
         borderWidth: 2,
       },
       {
-        label: 'Output',
+        label: t('dashboard.output'),
         data: props.trendData.map((d) => d.output_tokens),
         borderColor: chartColors.value.output,
         backgroundColor: `${chartColors.value.output}20`,
-        fill: true,
-        tension: 0.35,
-        pointRadius: 0,
+        fill: false,
+        tension: 0,
+        pointRadius: props.trendData.length === 1 ? 3 : 0,
         pointHoverRadius: 4,
         borderWidth: 2,
       },
       {
-        label: 'Cache Creation',
+        label: t('usage.cacheCreationTokensLabel'),
         data: props.trendData.map((d) => d.cache_creation_tokens),
         borderColor: chartColors.value.cacheCreation,
         backgroundColor: `${chartColors.value.cacheCreation}20`,
-        fill: true,
-        tension: 0.35,
-        pointRadius: 0,
+        fill: false,
+        tension: 0,
+        pointRadius: props.trendData.length === 1 ? 3 : 0,
         pointHoverRadius: 4,
         borderWidth: 1.5,
       },
       {
-        label: 'Cache Read',
+        label: t('usage.cacheReadTokensLabel'),
         data: props.trendData.map((d) => d.cache_read_tokens),
         borderColor: chartColors.value.cacheRead,
         backgroundColor: `${chartColors.value.cacheRead}20`,
-        fill: true,
-        tension: 0.35,
-        pointRadius: 0,
+        fill: false,
+        tension: 0,
+        pointRadius: props.trendData.length === 1 ? 3 : 0,
         pointHoverRadius: 4,
         borderWidth: 1.5,
       },
       {
-        label: 'Cache Hit Rate',
+        label: t('usage.cacheHitRate'),
         data: props.trendData.map((d) => {
           const totalPromptTokens = d.input_tokens + d.cache_read_tokens + d.cache_creation_tokens
           return totalPromptTokens > 0 ? (d.cache_read_tokens / totalPromptTokens) * 100 : 0
@@ -146,8 +141,8 @@ const chartData = computed(() => {
         backgroundColor: `${chartColors.value.cacheHitRate}20`,
         borderDash: [5, 5],
         fill: false,
-        tension: 0.35,
-        pointRadius: 0,
+        tension: 0,
+        pointRadius: props.trendData.length === 1 ? 3 : 0,
         pointHoverRadius: 4,
         borderWidth: 1.5,
         yAxisID: 'yPercent'
@@ -170,6 +165,8 @@ const lineOptions = computed(() => ({
         color: chartColors.value.text,
         usePointStyle: true,
         pointStyle: 'circle',
+        pointStyleWidth: 7,
+        boxHeight: 7,
         padding: 15,
         font: {
           size: 11
@@ -188,7 +185,7 @@ const lineOptions = computed(() => ({
           const dataIndex = tooltipItems[0]?.dataIndex
           if (dataIndex !== undefined && props.trendData[dataIndex]) {
             const data = props.trendData[dataIndex]
-            return `Actual: $${formatCost(data.actual_cost)} | Standard: $${formatCost(data.cost)}`
+            return `${t('dashboard.actual')}: $${formatCost(data.actual_cost)} | ${t('dashboard.standard')}: $${formatCost(data.cost)}`
           }
           return ''
         }
@@ -197,13 +194,13 @@ const lineOptions = computed(() => ({
   },
   scales: {
     x: {
-      grid: {
-        color: chartColors.value.grid
-      },
+      grid: { display: false },
       ticks: {
+        maxTicksLimit: 6,
+        maxRotation: 0,
         color: chartColors.value.text,
         font: {
-          size: 10
+          size: 11
         }
       }
     },
@@ -212,9 +209,10 @@ const lineOptions = computed(() => ({
         color: chartColors.value.grid
       },
       ticks: {
+        maxTicksLimit: 5,
         color: chartColors.value.text,
         font: {
-          size: 10
+          size: 11
         },
         callback: (value: string | number) => formatTokens(Number(value))
       }
@@ -227,9 +225,10 @@ const lineOptions = computed(() => ({
         drawOnChartArea: false
       },
       ticks: {
+        stepSize: 25,
         color: chartColors.value.cacheHitRate,
         font: {
-          size: 10
+          size: 11
         },
         callback: (value: string | number) => `${value}%`
       }
@@ -259,67 +258,3 @@ const formatCost = (value: number): string => {
   return value.toFixed(4)
 }
 </script>
-
-<style scoped>
-.trend-panel {
-  min-width: 0;
-  overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.82);
-  padding: 1.1rem;
-}
-
-.trend-panel h3 {
-  color: #0f172a;
-  font-size: 0.875rem;
-  font-weight: 700;
-}
-
-.trend-panel h3 + p {
-  margin-top: 0.25rem;
-  color: #64748b;
-  font-size: 0.7rem;
-}
-
-.trend-count {
-  flex-shrink: 0;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  border-radius: 999px;
-  background: rgba(248, 250, 252, 0.9);
-  padding: 0.28rem 0.6rem;
-  color: #64748b;
-  font-size: 0.65rem;
-  font-weight: 700;
-}
-
-.trend-empty {
-  display: flex;
-  width: 2.75rem;
-  height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 8px;
-  background: rgba(37, 99, 235, 0.08);
-  color: #2563eb;
-}
-
-:global(.dark .trend-panel) {
-  border-color: rgba(148, 163, 184, 0.12);
-  background: rgba(4, 8, 17, 0.78);
-}
-
-:global(.dark .trend-panel h3) { color: #f8fafc; }
-:global(.dark .trend-panel h3 + p) { color: #94a3b8; }
-
-:global(.dark .trend-count) {
-  border-color: rgba(148, 163, 184, 0.14);
-  background: rgba(15, 23, 42, 0.82);
-  color: #94a3b8;
-}
-
-:global(.dark .trend-empty) {
-  background: rgba(37, 99, 235, 0.12);
-  color: #93c5fd;
-}
-</style>

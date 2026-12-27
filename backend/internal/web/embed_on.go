@@ -222,14 +222,16 @@ func routeHTML(html []byte, path string) []byte {
 	}
 
 	// 仅已知的公开路由可以在未运行 JavaScript 时宣告可索引。
-	indexable := path == "/model-plaza" ||
+	indexable := path == "/model-plaza" || path == "/products" ||
 		(strings.HasPrefix(path, "/official-prices/") && strings.TrimPrefix(path, "/official-prices/") != "" && !strings.Contains(strings.TrimPrefix(path, "/official-prices/"), "/")) ||
 		(strings.HasPrefix(path, "/legal/") && strings.TrimPrefix(path, "/legal/") != "" && !strings.Contains(strings.TrimPrefix(path, "/legal/"), "/"))
 	if !indexable {
 		html = bytes.Replace(html, []byte(`name="robots" content="index,follow"`), []byte(`name="robots" content="noindex,nofollow"`), 1)
 	} else {
 		title, description := "模型广场 - WaveNode", "查看 WaveNode 可用 AI 模型与接入信息。"
-		if strings.HasPrefix(path, "/official-prices/") {
+		if path == "/products" {
+			title, description = "AI API 中转站 - WaveNode", "了解统一接口、模型调用、API 密钥管理与用量查询。"
+		} else if strings.HasPrefix(path, "/official-prices/") {
 			title, description = "官方订阅价格 - WaveNode", "浏览 AI 服务的官方订阅价格。"
 		} else if strings.HasPrefix(path, "/legal/") {
 			title, description = "法律文件 - WaveNode", "查看 WaveNode 站点法律文件。"

@@ -1,55 +1,61 @@
 <template>
-  <header class="glass sticky top-0 z-30 border-b border-gray-200/50 dark:border-dark-700/50">
-    <div class="flex h-16 items-center justify-between gap-2 px-2 sm:px-4 md:px-6">
+  <header class="workspace-header sticky top-0 z-30 border-b">
+    <div class="flex h-full items-center justify-between gap-2 px-2 sm:px-4 md:gap-1 md:px-6">
       <!-- Left: Mobile Menu Toggle + Page Title -->
-      <div class="flex shrink-0 items-center gap-2 sm:gap-4">
+      <div class="flex min-w-0 items-center gap-1 sm:gap-3">
         <button
+          id="sidebar-toggle"
           @click="toggleMobileSidebar"
-          class="btn-ghost btn-icon lg:hidden"
+          class="btn-ghost btn-icon shrink-0 lg:hidden"
           :aria-label="t('common.toggleMenu')"
+          :title="t('common.toggleMenu')"
           :aria-expanded="appStore.mobileOpen"
           aria-controls="app-sidebar"
         >
           <Icon name="menu" size="md" />
         </button>
 
-        <div class="hidden lg:block">
-          <h1 class="text-lg font-semibold text-gray-900 dark:text-white">
+        <div class="min-w-0">
+          <h1 class="truncate text-lg font-semibold" :title="pageTitle">
             {{ pageTitle }}
           </h1>
-          <p v-if="pageDescription" class="text-xs text-gray-500 dark:text-dark-400">
+          <p v-if="pageDescription" class="hidden truncate text-xs text-gray-500 dark:text-dark-400 2xl:block" :title="pageDescription">
             {{ pageDescription }}
           </p>
         </div>
       </div>
 
+      <div class="workspace-harbor hidden flex-1 self-stretch md:block" aria-hidden="true"></div>
+
       <!-- Right: Announcements + Docs + Language + Subscriptions + Balance + User Dropdown -->
-      <div class="flex min-w-0 items-center gap-1 sm:gap-3">
+      <div class="flex shrink-0 items-center sm:gap-1 xl:gap-2">
         <!-- Announcement Bell -->
         <AnnouncementBell v-if="user" />
 
         <!-- Docs Link -->
         <a
-          v-if="docUrl"
+          v-if="desktopTools && docUrl"
           :href="docUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-white sm:flex"
+          :title="t('nav.docs')"
+          :aria-label="t('nav.docs')"
+          class="btn btn-ghost px-2.5 py-1.5"
         >
           <Icon name="book" size="sm" />
-          <span class="hidden sm:inline">{{ t('nav.docs') }}</span>
+          <span class="hidden xl:inline">{{ t('nav.docs') }}</span>
         </a>
 
-        <!-- Model Plaza Entry (icon only below sm) -->
+        <!-- 窄屏把站点链接移入账户菜单，给标题和订阅预留空间。 -->
         <router-link
-          v-if="user && modelPlazaEnabled"
+          v-if="desktopTools && user && modelPlazaEnabled"
           to="/model-plaza"
           :title="t('nav.modelPlaza')"
           :aria-label="t('nav.modelPlaza')"
           class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-dark-400 dark:hover:bg-dark-800 dark:hover:text-white"
         >
           <Icon name="grid" size="sm" />
-          <span class="hidden sm:inline">{{ t('nav.modelPlaza') }}</span>
+          <span class="hidden xl:inline">{{ t('nav.modelPlaza') }}</span>
         </router-link>
 
         <!-- Language Switcher -->
@@ -58,41 +64,43 @@
         <!-- Subscription Progress (for users with active subscriptions; not mounted at all when the feature is off) -->
         <SubscriptionProgressMini v-if="user && subscriptionFeatureEnabled" />
 
-        <!-- Balance Display -->
+        <!-- 顶栏使用单枚币面，展开后再展示完整币堆和积分明细。 -->
         <div
           v-if="user"
-          class="group relative hidden items-center gap-2 rounded-xl bg-primary-50 px-3 py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 dark:bg-primary-900/20 sm:flex"
+          class="balance-trigger group relative hidden items-center gap-1.5 rounded-lg px-2 py-1.5 tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 sm:flex"
           tabindex="0"
           role="group"
           :aria-label="`${balanceAvailableText}: ${formatHeaderMoney(availableBalance)}`"
+          @mouseenter="balanceDismissed = false"
+          @focus="balanceDismissed = false"
         >
-          <Icon name="points" size="sm" class="text-primary-600 dark:text-primary-400" />
-          <span class="text-sm font-semibold text-primary-700 dark:text-primary-300">
+          <Icon name="points" size="md" aria-hidden="true" />
+          <span class="max-w-28 truncate text-sm font-semibold">
             {{ formatHeaderMoney(availableBalance) }}
           </span>
           <span
             v-if="frozenBalance > 0"
-            class="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
+            class="hidden max-w-32 truncate rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200 xl:inline-block"
           >
             {{ balanceFrozenLabel }}
           </span>
-          <div
-            class="pointer-events-none absolute right-0 top-full mt-2 hidden w-56 rounded-lg border border-gray-200 bg-white p-3 text-xs shadow-lg group-hover:block group-focus-within:block dark:border-dark-700 dark:bg-dark-800"
-          >
-            <div class="flex items-center justify-between">
-              <span class="text-gray-500 dark:text-dark-400">{{ balanceAvailableText }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ formatHeaderMoney(availableBalance) }}</span>
-            </div>
-            <div class="mt-2 flex items-center justify-between">
-              <span class="text-gray-500 dark:text-dark-400">{{ balanceFrozenText }}</span>
-              <span class="font-medium text-amber-700 dark:text-amber-200">{{ formatHeaderMoney(frozenBalance) }}</span>
-            </div>
-            <div class="mt-2 border-t border-gray-100 pt-2 dark:border-dark-700">
-              <div class="flex items-center justify-between">
-                <span class="text-gray-500 dark:text-dark-400">{{ balanceTotalText }}</span>
-                <span class="font-semibold text-gray-900 dark:text-white">{{ formatHeaderMoney(totalBalance) }}</span>
+          <!-- 用内边距衔接触发区与明细，鼠标可移入面板选取数字。 -->
+          <div v-if="!balanceDismissed" class="absolute right-0 top-full z-50 hidden w-72 pt-3 group-hover:block group-focus-within:block">
+            <dl class="overflow-hidden rounded-lg border bg-white text-xs shadow-lg dark:bg-dark-800">
+              <div class="balance-overview border-b">
+                <dt>{{ balanceAvailableText }}</dt>
+                <dd class="text-xl font-semibold">{{ formatHeaderMoney(availableBalance) }}</dd>
+                <dd class="balance-art" aria-hidden="true"></dd>
               </div>
-            </div>
+              <div class="balance-row pt-3">
+                <dt>{{ balanceFrozenText }}</dt>
+                <dd :class="{ 'text-amber-700 dark:text-amber-300': frozenBalance > 0 }">{{ formatHeaderMoney(frozenBalance) }}</dd>
+              </div>
+              <div class="balance-row pb-3 pt-2">
+                <dt>{{ balanceTotalText }}</dt>
+                <dd class="font-semibold">{{ formatHeaderMoney(totalBalance) }}</dd>
+              </div>
+            </dl>
           </div>
         </div>
 
@@ -101,13 +109,13 @@
           <button
             ref="userMenuButtonRef"
             @click="toggleDropdown"
-            class="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
+            class="flex items-center gap-2 rounded-md p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
             :aria-label="t('common.userMenu')"
             :aria-expanded="dropdownOpen"
             aria-haspopup="menu"
             aria-controls="user-menu"
           >
-            <div class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 text-sm font-medium text-white shadow-sm">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gray-900 text-xs font-medium text-white dark:bg-dark-700">
               <img
                 v-if="avatarUrl"
                 :src="avatarUrl"
@@ -116,12 +124,9 @@
               >
               <span v-else>{{ userInitials }}</span>
             </div>
-            <div class="hidden text-left md:block">
-              <div class="text-sm font-medium text-gray-900 dark:text-white">
+            <div class="hidden max-w-28 text-left xl:block">
+              <div class="truncate text-sm font-medium text-gray-900 dark:text-white">
                 {{ displayName }}
-              </div>
-              <div class="text-xs text-gray-500 dark:text-dark-400">
-                {{ t('admin.users.roles.' + user.role) }}
               </div>
             </div>
             <Icon name="chevronDown" size="sm" class="hidden text-gray-400 md:block" />
@@ -129,27 +134,28 @@
 
           <!-- Dropdown Menu -->
           <transition name="dropdown">
-            <div v-if="dropdownOpen" id="user-menu" class="dropdown right-0 mt-2 w-56" role="menu">
+            <div v-if="dropdownOpen" id="user-menu" class="dropdown right-0 mt-2 w-60 overflow-y-auto" role="menu" @keydown="moveMenuFocus">
               <!-- User Info -->
-              <div class="border-b border-gray-100 px-4 py-3 dark:border-dark-700">
+              <div class="break-words border-b border-gray-100 px-4 py-3 dark:border-dark-700">
                 <div class="text-sm font-medium text-gray-900 dark:text-white">
                   {{ displayName }}
+                  <span class="ml-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.users.roles.' + user.role) }}</span>
                 </div>
                 <div class="text-xs text-gray-500 dark:text-dark-400">{{ user.email }}</div>
               </div>
 
               <!-- Balance (mobile only) -->
-              <div class="border-b border-gray-100 px-4 py-2 dark:border-dark-700 sm:hidden">
-                <div class="text-xs text-gray-500 dark:text-dark-400">
-                  {{ t('common.balance') }}
+              <dl class="border-b text-xs tabular-nums sm:hidden">
+                <div class="balance-overview">
+                  <dt>{{ balanceAvailableText }}</dt>
+                  <dd class="text-lg font-semibold">{{ formatHeaderMoney(availableBalance) }}</dd>
+                  <dd class="balance-art" aria-hidden="true"></dd>
                 </div>
-                <div class="text-sm font-semibold text-primary-600 dark:text-primary-400">
-                  {{ formatHeaderMoney(availableBalance) }}
+                <div v-if="frozenBalance > 0" class="balance-row py-2">
+                  <dt>{{ balanceFrozenText }}</dt>
+                  <dd class="text-amber-700 dark:text-amber-300">{{ formatHeaderMoney(frozenBalance) }}</dd>
                 </div>
-                <div v-if="frozenBalance > 0" class="mt-1 text-xs text-amber-600 dark:text-amber-300">
-                  {{ balanceFrozenText }} {{ formatHeaderMoney(frozenBalance) }}
-                </div>
-              </div>
+              </dl>
 
               <div class="py-1">
                 <router-link to="/profile" @click="closeDropdown" class="dropdown-item" role="menuitem">
@@ -190,6 +196,16 @@
               </div>
 
               <div class="border-t border-gray-100 py-1 dark:border-dark-700">
+                <template v-if="!desktopTools">
+                  <router-link v-if="modelPlazaEnabled" to="/model-plaza" class="dropdown-item" role="menuitem" @click="closeDropdown">
+                    <Icon name="grid" size="sm" />
+                    {{ t('nav.modelPlaza') }}
+                  </router-link>
+                  <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="dropdown-item" role="menuitem">
+                    <Icon name="book" size="sm" />
+                    {{ t('nav.docs') }}
+                  </a>
+                </template>
                 <a href="/guides/" target="_blank" rel="noopener noreferrer" class="dropdown-item w-full" role="menuitem">
                   <Icon name="book" size="sm" />
                   {{ t('home.tutorial') }}
@@ -237,6 +253,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore, useOnboardingStore } from '@/stores'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
@@ -259,7 +276,10 @@ const adminSettingsStore = useAdminSettingsStore()
 const onboardingStore = useOnboardingStore()
 
 const user = computed(() => authStore.user)
+const desktopTools = useMediaQuery('(min-width: 640px)')
 const dropdownOpen = ref(false)
+// Esc 收起积分明细，重新悬停或聚焦时再显示。
+const balanceDismissed = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 const userMenuButtonRef = ref<HTMLButtonElement | null>(null)
 const contactInfo = computed(() => appStore.contactInfo)
@@ -348,10 +368,26 @@ watch(dropdownOpen, async (open) => {
 })
 
 function handleDropdownKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && dropdownOpen.value) {
+  if (event.key !== 'Escape') return
+  balanceDismissed.value = true
+  if (dropdownOpen.value) {
     closeDropdown()
     userMenuButtonRef.value?.focus()
   }
+}
+
+// 菜单项随角色与站点设置变化，移动焦点时从当前可见列表读取。
+function moveMenuFocus(event: KeyboardEvent) {
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+  const menu = event.currentTarget as HTMLElement
+  const items = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+  if (!items.length) return
+  event.preventDefault()
+  const index = items.indexOf(document.activeElement as HTMLElement)
+  const step = event.key === 'ArrowUp' ? -1 : 1
+  if (event.key === 'Home') items[0].focus()
+  else if (event.key === 'End') items[items.length - 1].focus()
+  else items[(index + step + items.length) % items.length].focus()
 }
 
 async function handleLogout() {
@@ -392,14 +428,101 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.workspace-header {
+  height: var(--wn-topbar);
+  background-color: var(--wn-surface);
+}
+
+.balance-trigger,
+.balance-overview {
+  background: color-mix(in srgb, #ce9c49 9%, var(--wn-surface));
+}
+
+.balance-trigger:is(:hover, :focus-within) {
+  background: color-mix(in srgb, #ce9c49 17%, var(--wn-surface));
+}
+
+/* 金额优先占宽，长数字会让右侧的币堆缩小或收起。 */
+.balance-overview {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) 1fr;
+  row-gap: .25rem;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.balance-art {
+  container-type: inline-size;
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+
+@container (min-width: 2.75rem) {
+  .balance-art::before {
+    content: '';
+    display: block;
+    height: 100%;
+    margin-left: .5rem;
+    background: url('/art/workspace-coins.webp') right center / contain no-repeat;
+  }
+}
+
+.balance-overview dt,
+.balance-row dt {
+  color: var(--wn-muted);
+}
+
+.balance-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem .75rem;
+  padding-inline: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.balance-row dd {
+  margin-left: auto;
+}
+
+/* 按标题与工具栏之间的实际留白显示横景，长标题优先。 */
+.workspace-harbor {
+  container-type: inline-size;
+}
+
+@container (min-width: 15rem) {
+  .workspace-harbor::before {
+    content: '';
+    display: block;
+    height: 100%;
+    background: url('/art/workspace-harbor.webp') center / contain no-repeat;
+  }
+
+  .dark .workspace-harbor::before {
+    filter: brightness(1.4);
+  }
+}
+
+#user-menu {
+  max-height: calc(100dvh - var(--wn-topbar) - 1rem);
+  max-width: calc(100vw - 1rem);
+}
+
 .dropdown-enter-active,
 .dropdown-leave-active {
-  transition: all 0.2s ease;
+  transition: transform 0.16s ease, opacity 0.16s ease;
 }
 
 .dropdown-enter-from,
 .dropdown-leave-to {
   opacity: 0;
-  transform: scale(0.95) translateY(-4px);
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dropdown-enter-active,
+  .dropdown-leave-active {
+    transition: none;
+  }
 }
 </style>
